@@ -4,7 +4,7 @@
 # SIGN_ID="Developer ID Application: ..." ./build.sh   signs with that identity
 set -euo pipefail
 cd "$(dirname "$0")"
-NAME="3D Print Viewer"; MIN=13.3; SIGN_ID="${SIGN_ID:--}"
+NAME="Brimlook"; MIN=13.3; SIGN_ID="${SIGN_ID:--}"
 [ ! -d build/locked ] || chmod 755 build/locked
 rm -rf build dist; mkdir -p build dist
 python3 tools/package.py

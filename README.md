@@ -1,4 +1,4 @@
-# 3D Print Viewer
+# Brimlook
 
 See what's inside a 3MF or STL file before you print it, then open it in Bambu Studio with one click.
 
