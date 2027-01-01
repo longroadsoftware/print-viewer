@@ -39,7 +39,7 @@ The app and the web page end up in `dist/`. A copy you build yourself offers ema
 
 ## Working on the code
 
-`web/index.html` is the whole interface. `tools/package.py` turns it into the Mac and browser versions by replacing exact text, and stops with an error if that text has changed. `mac/main.swift` is the window and the link to macOS.
+`web/index.html` is the whole interface. `tools/package.py` turns it into the Mac and browser versions by replacing exact text, and stops with an error if that text has changed. `mac/main.swift` is the window and the link to macOS. `mac/Search.swift` is the folder search and `mac/Support.swift` sends messages to support. `mac/page.html` and `mac/page.js` are the parts of the interface only the Mac app has.
 
 Rules that every change keeps, with a test when you touch one:
 
