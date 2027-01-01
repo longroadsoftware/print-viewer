@@ -15,6 +15,19 @@ func printFile(_ path: String) throws -> URL {
   return url
 }
 
+/// What the page gets back from the folder picker. `path` is typed on purpose: `url.path : NSNull()` picks URL's path() method, which cannot be sent to the page.
+func picked(_ url: URL?) -> Any { guard let path: String = url?.path else { return NSNull() }; return path }
+/// Words for the page. EPERM marks a permission problem, as it does in the Claude app.
+func explain(_ error: Error) -> String {
+  let e = error as NSError
+  guard e.domain == NSCocoaErrorDomain else { return e.localizedDescription }
+  switch e.code {
+  case NSFileReadNoPermissionError, NSFileWriteNoPermissionError: return "EPERM: " + e.localizedDescription
+  case NSFileReadNoSuchFileError, NSFileNoSuchFileError: return "It is no longer there. It may have been moved, renamed or deleted."
+  default: return e.localizedDescription
+  }
+}
+
 final class App: NSObject, NSApplicationDelegate, WKURLSchemeHandler, WKScriptMessageHandlerWithReply, WKNavigationDelegate, WKUIDelegate {
   var window: NSWindow!, web: WKWebView!, waiting: [String] = [], ready = false, stopped = Set<ObjectIdentifier>()
 
@@ -68,7 +81,10 @@ final class App: NSObject, NSApplicationDelegate, WKURLSchemeHandler, WKScriptMe
         case .success(let (data, type)):
           task.didReceive(HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: ["Content-Type": type, "Content-Length": "\(data.count)"])!)
           task.didReceive(data); task.didFinish()
-        case .failure(let error): task.didFailWithError(error)
+        case .failure(let error):
+          let text = Data(explain(error).utf8)
+          task.didReceive(HTTPURLResponse(url: url, statusCode: 404, httpVersion: nil, headerFields: ["Content-Type": "text/plain; charset=utf-8", "Content-Length": "\(text.count)"])!)
+          task.didReceive(text); task.didFinish()
         }
       }
     }
@@ -80,16 +96,20 @@ final class App: NSObject, NSApplicationDelegate, WKURLSchemeHandler, WKScriptMe
     guard m.frameInfo.isMainFrame, let q = m.body as? [String: Any], let op = q["op"] as? String else { return replyHandler(nil, "Bad request") }
     let path = q["path"] as? String ?? ""
     if op == "choose" {
+      #if SELFTEST
+      return replyHandler(picked(path.isEmpty ? nil : resolve(path)), nil)
+      #else
       let panel = NSOpenPanel(); panel.canChooseDirectories = true; panel.canChooseFiles = false; panel.prompt = "Browse"
       panel.directoryURL = resolve(path)
-      return panel.beginSheetModal(for: window) { replyHandler($0 == .OK ? panel.url!.path : NSNull(), nil) }
+      return panel.beginSheetModal(for: window) { replyHandler(picked($0 == .OK ? panel.url : nil), nil) }
+      #endif
     }
     if op == "launch" {
       do {
         let file = try printFile(path)
         guard let studio = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.bambulab.bambu-studio") else { throw Fail(text: "Bambu Studio is not installed on this Mac. Get it from bambulab.com, then try again.") }
-        return NSWorkspace.shared.open([file], withApplicationAt: studio, configuration: NSWorkspace.OpenConfiguration()) { _, e in DispatchQueue.main.async { replyHandler(e == nil ? true : nil, e?.localizedDescription) } }
-      } catch { return replyHandler(nil, error.localizedDescription) }
+        return NSWorkspace.shared.open([file], withApplicationAt: studio, configuration: NSWorkspace.OpenConfiguration()) { _, e in DispatchQueue.main.async { replyHandler(e == nil ? true : nil, e.map(explain)) } }
+      } catch { return replyHandler(nil, explain(error)) }
     }
     DispatchQueue.global(qos: .userInitiated).async {
       let result = Result { () -> Any in
@@ -111,7 +131,7 @@ final class App: NSObject, NSApplicationDelegate, WKURLSchemeHandler, WKScriptMe
         default: throw Fail(text: "Unknown request")
         }
       }
-      DispatchQueue.main.async { switch result { case .success(let v): replyHandler(v, nil); case .failure(let e): replyHandler(nil, e.localizedDescription) } }
+      DispatchQueue.main.async { switch result { case .success(let v): replyHandler(v, nil); case .failure(let e): replyHandler(nil, explain(e)) } }
     }
   }
 
