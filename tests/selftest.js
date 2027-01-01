@@ -37,6 +37,7 @@ $('find').value = ''; $('find').dispatchEvent(new Event('input'));
 $('sort').value = 'name'; $('sort').onchange(); check('sort by name', titles()[0].endsWith('/deep.STL') && titles()[1].endsWith('/m1.stl') && titles()[2].endsWith('/m2.stl'), titles().slice(0, 3).join());
 $('sort').value = 'size'; $('sort').onchange(); check('sort by size', /\/(top\.stl|deep\.STL|plates\.3mf|m\d+\.stl)$/.test(titles()[0]) && titles()[0].endsWith('/a/b/plates.3mf'), titles()[0]);
 $('dir').value = '__LOCK__'; $('deep').click(); await wait(500); check('search of a locked folder explains permission', el('note').includes('needs permission for that folder'), el('note'));
+check('a cloud file that cannot download is explained', (await native('explainonline')).v.startsWith('This file is stored online'), 'generic');
 check('show in Finder refuses other file types', !!(await native('reveal', '/etc/hosts')).e, 'shown');
 // Help and feedback
 await window.openSupport(); check('help opens and shows what is added', $('sup').open && el('sent').includes('App: Brimlook') && el('sent').includes('macOS: '), el('sent'));

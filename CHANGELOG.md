@@ -7,6 +7,7 @@
 - The app is now called Brimlook. It was 3D Print Viewer.
 - Fixed: Choose folder did nothing after you picked a folder.
 - Fixed: when macOS refuses access to a folder, the app now says how to allow it.
+- Fixed: a file that is stored online and cannot download is now explained, and search results mark files that are stored online.
 - Fixed: a file that was moved or deleted is now explained, instead of a generic error.
 - Tests: the sample 3MF is now a valid file that Bambu Studio can open.
 
