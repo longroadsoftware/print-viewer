@@ -22,4 +22,34 @@ check('missing file is explained', el('facts').includes('no longer there'), el('
 check('save outside its folder is refused', !!(await native('save', '~/Downloads/3D prints/../x.3mf', 'AAAA')).e, 'saved');
 check('launch of another file type is refused', !!(await native('launch', '/etc/hosts')).e, 'opened');
 check('read of another file type is refused', await fetch('/file?path=/etc/hosts').then(async r => !r.ok && !(await r.text()).includes('localhost'), () => true), 'read');
+// Search every subfolder
+const $ = i => document.getElementById(i), until = async (f, ms = 8000) => { const t = Date.now(); while (!f() && Date.now() - t < ms) await wait(50); };
+$('dir').value = '__TREE__'; $('deep').click(); await until(() => el('deep') === 'Stop'); check('an unfinished search does not say there are no files', !el('disk').includes('No 3MF'), el('disk')); await until(() => /^(Found|No |Stopped)/.test(el('hunt')));
+check('search counts every file, and the folder it could not read', el('hunt').startsWith('Found 323 files in 4 folders. 1 folder could not be read'), el('hunt'));
+check('search shows 300, then the rest', $('disk').children.length === 300 && el('more') === 'Show more (23 left)', $('disk').children.length + ' ' + el('more'));
+$('more').click(); check('show more', $('disk').children.length === 323 && $('more').hidden, $('disk').children.length);
+const titles = () => [...$('disk').children].map(b => b.title);
+check('hidden folders and apps are left out', !titles().some(t => t.includes('/no.stl')), 'listed');
+$('find').value = 'e/f'; $('find').dispatchEvent(new Event('input')); await wait(50);
+check('filter matches the folder, seven levels down', titles().length === 1 && titles()[0].endsWith('/a/b/c/d/e/f/deep.STL'), titles().join());
+$('disk').children[0].click(); await wait(500); check('found file opens', el('facts').includes('20 × 30 × 10 mm') && !$('show').hidden, el('facts'));
+$('find').value = ''; $('find').dispatchEvent(new Event('input'));
+$('sort').value = 'name'; $('sort').onchange(); check('sort by name', titles()[0].endsWith('/deep.STL') && titles()[1].endsWith('/m1.stl') && titles()[2].endsWith('/m2.stl'), titles().slice(0, 3).join());
+$('sort').value = 'size'; $('sort').onchange(); check('sort by size', /\/(top\.stl|deep\.STL|plates\.3mf|m\d+\.stl)$/.test(titles()[0]) && titles()[0].endsWith('/a/b/plates.3mf'), titles()[0]);
+$('dir').value = '__LOCK__'; $('deep').click(); await wait(500); check('search of a locked folder explains permission', el('note').includes('needs permission for that folder'), el('note'));
+check('show in Finder refuses other file types', !!(await native('reveal', '/etc/hosts')).e, 'shown');
+// Help and feedback
+await window.openSupport(); check('help opens and shows what is added', $('sup').open && el('sent').includes('App: Brimlook') && el('sent').includes('macOS: '), el('sent'));
+const reqs = async () => (await native('requests')).v;
+$('send').click(); await wait(200); check('empty message is refused', el('supnote').includes('Write a message'), el('supnote'));
+$('words').value = 'Hello\nSecond line'; $('reply').value = 'not an address'; $('send').click(); await wait(200); check('bad address is refused', el('supnote').includes('Check the email'), el('supnote'));
+$('reply').value = 'jo@example.com'; await native('agree', 'no'); $('send').click(); await wait(200);
+check('nothing is sent without consent', el('supnote') === 'Not sent.' && (await reqs()).length === 0 && $('words').value !== '', el('supnote'));
+await native('agree', 'yes'); $('send').click(); await until(() => el('supnote').startsWith('Sent'));
+check('message is sent, with its reference', el('supnote').includes('R-12') && $('words').value === '', el('supnote'));
+const all = await reqs(), body = JSON.parse(all.at(-1).body);
+check('a key the service lost is replaced once', all.map(r => r.path).join() === 'enrol,report,enrol,report', all.map(r => r.path).join());
+check('message fields', body.product === 'Brimlook' && body.kind === 'help' && body.title === 'Hello' && body.reply_to === 'jo@example.com', all.at(-1).body);
+check('no file, folder or computer name is sent', !/fixtures|build.tree|\/Users\/|deep|\.local/i.test(JSON.stringify(all)), JSON.stringify(all));
+$('sup').close();
 return (out.every(l => l.startsWith('pass')) ? 'ALL PASS\n' : 'FAILED\n') + out.join('\n');

@@ -29,7 +29,7 @@ func explain(_ error: Error) -> String {
 }
 
 final class App: NSObject, NSApplicationDelegate, WKURLSchemeHandler, WKScriptMessageHandlerWithReply, WKNavigationDelegate, WKUIDelegate {
-  var window: NSWindow!, web: WKWebView!, waiting: [String] = [], ready = false, stopped = Set<ObjectIdentifier>()
+  var window: NSWindow!, web: WKWebView!, waiting: [String] = [], ready = false, search: Search?, stopped = Set<ObjectIdentifier>()
 
   func applicationDidFinishLaunching(_ note: Notification) {
     buildMenu()
@@ -111,6 +111,40 @@ final class App: NSObject, NSApplicationDelegate, WKURLSchemeHandler, WKScriptMe
         return NSWorkspace.shared.open([file], withApplicationAt: studio, configuration: NSWorkspace.OpenConfiguration()) { _, e in DispatchQueue.main.async { replyHandler(e == nil ? true : nil, e.map(explain)) } }
       } catch { return replyHandler(nil, explain(error)) }
     }
+    switch op {
+    case "reveal":
+      do {
+        let file = try printFile(path)
+        guard FileManager.default.fileExists(atPath: file.path) else { throw CocoaError(.fileNoSuchFile) }
+        #if !SELFTEST
+        NSWorkspace.shared.activateFileViewerSelecting([file])
+        #endif
+        return replyHandler(true, nil)
+      } catch { return replyHandler(nil, explain(error)) }
+    case "found": return replyHandler(search?.news(from: Int(path) ?? 0) ?? NSNull(), nil)
+    case "findstop": search?.stop(); return replyHandler(true, nil)
+    case "support": return replyHandler(["send": Support.enrolmentKey != nil, "details": Support.details], nil)
+    case "send", "email":
+      let form = (try? JSONSerialization.jsonObject(with: Data((q["data"] as? String ?? "").utf8))) as? [String: String] ?? [:]
+      if op == "email" {
+        guard let url = Support.mailto(kind: path, text: form["text"] ?? ""), NSWorkspace.shared.open(url) else { return replyHandler(nil, "No mail app opened. Write to \(Support.email).") }
+        return replyHandler(true, nil)
+      }
+      do {
+        let message = try Support.message(kind: path, text: form["text"] ?? "", reply: form["reply"] ?? "")
+        return Support.consent(window) { ok in
+          guard ok else { return replyHandler(false, nil) }
+          Task { @MainActor in
+            do { replyHandler(try await Support.send(message), nil) } catch { replyHandler(nil, error.localizedDescription) }
+          }
+        }
+      } catch { return replyHandler(nil, error.localizedDescription) }
+    #if SELFTEST
+    case "agree": Support.agree = path == "yes"; return replyHandler(true, nil)
+    case "requests": return replyHandler(Support.requests, nil)
+    #endif
+    default: break
+    }
     DispatchQueue.global(qos: .userInitiated).async {
       let result = Result { () -> Any in
         let fm = FileManager.default
@@ -122,6 +156,12 @@ final class App: NSObject, NSApplicationDelegate, WKURLSchemeHandler, WKScriptMe
         case "stat":
           let a = try fm.attributesOfItem(atPath: resolve(path).path)
           return ["size": a[.size] as? Int ?? 0, "mtimeMs": ((a[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0) * 1000]
+        case "find":
+          let root = resolve(path); _ = try fm.contentsOfDirectory(atPath: root.path)  // says why if the folder itself cannot be read
+          let next = Search(root)
+          DispatchQueue.main.sync { self.search?.stop(); self.search = next }
+          DispatchQueue.global(qos: .userInitiated).async { next.run() }
+          return true
         case "exists": return fm.fileExists(atPath: resolve(path).path)
         case "save":
           let file = try printFile(path)
@@ -135,6 +175,8 @@ final class App: NSObject, NSApplicationDelegate, WKURLSchemeHandler, WKScriptMe
     }
   }
 
+  @objc func openSupport(_ sender: Any?) { web.evaluateJavaScript("window.openSupport()") }
+
   func buildMenu() {
     let bar = NSMenu()
     func add(_ title: String, _ items: [(String, Selector, String)]) {
@@ -144,6 +186,7 @@ final class App: NSObject, NSApplicationDelegate, WKURLSchemeHandler, WKScriptMe
     add("Brimlook", [("About Brimlook", #selector(NSApplication.orderFrontStandardAboutPanel(_:)), ""), ("Hide Brimlook", #selector(NSApplication.hide(_:)), "h"), ("Quit Brimlook", #selector(NSApplication.terminate(_:)), "q")])
     add("Edit", [("Undo", Selector(("undo:")), "z"), ("Cut", #selector(NSText.cut(_:)), "x"), ("Copy", #selector(NSText.copy(_:)), "c"), ("Paste", #selector(NSText.paste(_:)), "v"), ("Select All", #selector(NSText.selectAll(_:)), "a")])
     add("Window", [("Minimize", #selector(NSWindow.performMiniaturize(_:)), "m"), ("Close", #selector(NSWindow.performClose(_:)), "w")])
+    add("Help", [("Brimlook Help and Feedback", #selector(openSupport(_:)), "?")])
     NSApp.mainMenu = bar
   }
 }

@@ -33,7 +33,7 @@
 	<key>CFBundleShortVersionString</key>
 	<string>1.0.1</string>
 	<key>CFBundleVersion</key>
-	<string>3</string>
+	<string>4</string>
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.graphics-design</string>
 	<key>LSMinimumSystemVersion</key>
@@ -44,7 +44,13 @@
 	<string>To list the 3MF and STL files in the folder you chose.</string>
 	<key>NSDownloadsFolderUsageDescription</key>
 	<string>To list your 3MF and STL files and save prints you open.</string>
+	<key>NSFileProviderDomainUsageDescription</key>
+	<string>To list the 3MF and STL files in the folder you chose.</string>
 	<key>NSHighResolutionCapable</key>
 	<true/>
+	<key>NSNetworkVolumesUsageDescription</key>
+	<string>To list the 3MF and STL files in the folder you chose.</string>
+	<key>NSRemovableVolumesUsageDescription</key>
+	<string>To list the 3MF and STL files in the folder you chose.</string>
 </dict>
 </plist>
