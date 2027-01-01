@@ -1,0 +1,19 @@
+<style>
+#sort{font:inherit;color:inherit;background:var(--bg);border:2px solid var(--line);border-radius:8px;min-height:44px;padding:8px}
+#hunt{color:var(--soft);margin:0 0 10px;min-height:1.5em}#mac .bar{justify-content:flex-start}
+dialog{width:min(620px,calc(100vw - 32px));max-height:calc(100vh - 48px);overflow:auto;border:2px solid var(--line);border-radius:14px;background:var(--bg);color:var(--ink);padding:24px}
+dialog::backdrop{background:#0008}dialog label{display:block;margin-top:16px;font-weight:600}
+dialog select,dialog input,dialog textarea{display:block;width:100%;margin-top:6px;font:inherit;color:inherit;background:var(--bg);border:2px solid var(--line);border-radius:8px;min-height:44px;padding:8px 12px}
+dialog textarea{min-height:130px;resize:vertical}dialog details{border-bottom:2px solid var(--line);padding:10px 0}dialog summary{cursor:pointer;font-weight:600}
+dialog .bar{margin:20px 0 0}#sent{white-space:pre-line;color:var(--soft);font-size:14px;margin-top:12px}#supnote{margin-top:12px;min-height:1.5em}
+</style>
+<section><button id="help" class="btn">Help and feedback</button></section>
+<dialog id="sup" aria-labelledby="suph"><h2 id="suph">Help and feedback</h2>
+<details><summary>Find files scattered around your Mac</summary><p>Choose a folder, then press Search all subfolders. To cover everything of yours, choose your home folder. Hidden folders and the insides of apps are left out. From the top of the disk, so are system folders and other drives; choose a drive to search it.</p></details>
+<details><summary>A folder can't be read</summary><p>Open System Settings, Privacy and Security, Files and Folders, and allow Brimlook for that folder. Then search again.</p></details>
+<details><summary>Open in Bambu Studio does nothing</summary><p>Brimlook needs Bambu Studio on this Mac. You can get it from bambulab.com.</p></details>
+<label>What is this about?<select id="kind"><option value="help">A question</option><option value="problem">Something went wrong</option><option value="feature">An idea</option><option value="comment">A comment</option></select></label>
+<label>Your message<textarea id="words" maxlength="20000"></textarea></label>
+<label>Your email, if you'd like a reply<input id="reply" type="email" autocomplete="email"></label>
+<p id="sent"></p><p id="supnote" role="status"></p>
+<div class="bar"><button id="send" class="btn main">Send</button><button id="mail" class="btn">Email instead</button><button id="shut" class="btn">Close</button></div></dialog>
