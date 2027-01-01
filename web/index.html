@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>3D print viewer</title>
+<meta name="claude:search" content="A viewer and launcher for 3D print files. Pick a print from the library, drop in any 3MF or STL, or browse a folder in the installed app, turn the model on its build plate, then open it in Bambu Studio. Shows printer, filament, layers and size. Filament-coloured parts on a grey plate. Also a 3MF viewer or STL previewer.">
+<script type="application/json" id="claude-artifacts-manifest">{"permissions":["full-access"]}</script>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#17131f);--ink:light-dark(#1b1426,#f3effa);--soft:light-dark(#5d5569,#b5abc6);--stage:light-dark(#dcd8e3,#262030);--plate:light-dark(#77727f,#4a4455);--part:light-dark(#6a4fb3,#8f72e0);--go:light-dark(#4b2fa0,#b9a2ff);--goink:light-dark(#fff,#1a1030);--line:light-dark(#d9d3e3,#3b3348)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;cursor:pointer;min-height:44px}
+:focus-visible{outline:3px solid var(--go);outline-offset:2px}
+input{font:inherit;color:inherit;background:var(--bg);border:2px solid var(--line);border-radius:8px;min-height:44px;padding:8px 12px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+#stage{position:relative;background:var(--stage);height:clamp(300px,54vh,620px)}
+canvas{display:block;width:100%;height:100%;touch-action:pan-y;cursor:grab}
+#msg{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;color:var(--soft)}
+#pic{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}#plates{position:absolute;left:16px;bottom:16px;display:flex;flex-wrap:wrap;gap:8px;max-width:calc(100% - 140px)}#plates button{border:0;border-radius:8px;background:var(--bg);padding:0 14px}#plates [aria-pressed=true]{background:var(--go);color:var(--goink)}
+body.drop #stage{outline:6px dashed var(--go);outline-offset:-14px}
+#zoom{position:absolute;right:16px;bottom:16px;display:flex;gap:8px}
+#zoom button{width:44px;border:0;border-radius:8px;background:var(--bg);font-size:20px}
+</style>
+<div id="stage"><canvas id="view" tabindex="0" role="img" aria-label="3D view of the selected print. Arrow keys turn it."></canvas><img id="pic" alt="Plate picture saved in this file" hidden><div id="msg">Loading the model</div>
+<div id="plates"></div><div id="zoom"><button id="out" aria-label="Zoom out">−</button><button id="in" aria-label="Zoom in">+</button></div></div>
+<style>
+main{max-width:1000px;margin:auto;padding:24px max(16px,4vw) 40px}
+#head{display:flex;flex-wrap:wrap;gap:16px 32px;align-items:center;justify-content:space-between}
+#head>div:first-child{flex:1 1 300px}
+h1{font-size:clamp(26px,4.5vw,38px);line-height:1.05;margin:0 0 6px;overflow-wrap:anywhere}
+h2{font-size:20px;margin:0}p{margin:0}#facts,.dim{color:var(--soft)}
+#acts,.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.btn{border-radius:8px;padding:8px 18px;border:2px solid var(--go);background:none;color:var(--go);font-weight:600}
+.main{background:var(--go);color:var(--goink)}
+button:disabled{opacity:.55;cursor:wait}[hidden]{display:none!important}
+#note{margin-top:14px;min-height:1.5em;max-width:68ch}
+section{margin-top:28px}.bar{justify-content:space-between;margin-bottom:10px}
+.list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,210px),1fr));border-top:2px solid var(--line)}
+.list button{text-align:left;background:none;border:0;border-bottom:2px solid var(--line);padding:12px 10px}
+.list button[aria-pressed=true]{background:var(--stage);border-bottom-color:var(--go)}
+.list b,.list span{display:block;overflow-wrap:anywhere}.list span{color:var(--soft);font-size:14px}
+.list p{grid-column:1/-1;padding:14px 10px;color:var(--soft)}
+#dir{flex:1 1 220px}#find{flex:1 1 160px}
+</style>
+<main><div id="head"><div><h1 id="name">3D print viewer</h1><p id="facts">Pick a print, or drop a 3MF or STL file here.</p></div>
+<div id="acts"><button id="open" class="btn main" hidden disabled>Open in Bambu Studio</button><button id="inst" class="btn main" hidden>Install for one-click opening</button><button id="save" class="btn" disabled>Download</button></div></div>
+<p id="note" role="status"></p>
+<section id="mac" hidden><div class="bar"><h2>On this computer</h2></div><div class="bar"><input id="dir" aria-label="Folder to browse" spellcheck="false"><button id="scan" class="btn">Browse folder</button><input id="find" type="search" placeholder="Filter by name" aria-label="Filter by name"></div><div class="list" id="disk"><p>Browse a folder to list its 3MF and STL files, newest first.</p></div></section>
+<section><div class="bar"><h2>Your files</h2><button id="add" class="btn">Add 3MF or STL</button><input id="file" type="file" accept=".3mf,.stl" multiple hidden></div><div class="list" id="mine"></div></section>
+<section><div class="bar"><h2>Library</h2></div><div class="list" id="lib"><p>Loading the library</p></div></section></main>
+<script>
+{
+const $=i=>document.getElementById(i),say=t=>$('note').textContent=t,enc=new TextEncoder(),dec=new TextDecoder();
+const mem={get(k,d){try{return localStorage.getItem(k)??d}catch{return d}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
+let desk=null,dl=null,cur=null,lib=[],mine=[],disk=[],plate=0,model=null,turn=0;
+// Zip writer (stored, no compression) that puts the project back together
+const T=Array.from({length:256},(_,n)=>{for(let k=0;k<8;k++)n=n&1?0xEDB88320^(n>>>1):n>>>1;return n>>>0});
+const crc=b=>{let c=~0;for(const x of b)c=T[(c^x)&255]^(c>>>8);return ~c>>>0};
+function zip(files){const out=[],dir=[];let at=0,dl=0;
+ for(const{name,data}of files){const nm=new TextEncoder().encode(name),c=crc(data),h=(sig,cen)=>{const a=new DataView(new ArrayBuffer(cen?46:30));let o=0;const w=v=>{a.setUint16(o,v,true);o+=2},d=v=>{a.setUint32(o,v,true);o+=4};
+  d(sig);if(cen)w(20);w(20);w(2048);w(0);w(0);w(0x5C21);d(c);d(data.length);d(data.length);w(nm.length);w(0);if(cen){w(0);w(0);w(0);d(0);d(at)}return new Uint8Array(a.buffer)};
+  dir.push(h(0x02014b50,1),nm);dl+=46+nm.length;const l=h(0x04034b50,0);out.push(l,nm,data);at+=30+nm.length+data.length}
+ const e=new DataView(new ArrayBuffer(22));e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,dl,true);e.setUint32(16,at,true);
+ const all=[...out,...dir,new Uint8Array(e.buffer)],r=new Uint8Array(at+dl+22);let o=0;for(const x of all){r.set(x,o);o+=x.length}return r}
+// Zip reader
+async function unzip(b){const v=new DataView(b.buffer,b.byteOffset,b.length);let e=b.length-22;while(e>=0&&v.getUint32(e,true)!==0x06054b50)e--;if(e<0)throw Error('This is not a readable 3MF file');
+ const m=new Map();let o=v.getUint32(e+16,true);for(let n=v.getUint16(e+10,true);n--;){const how=v.getUint16(o+10,true),sz=v.getUint32(o+20,true),nl=v.getUint16(o+28,true),at=v.getUint32(o+42,true),name=dec.decode(b.subarray(o+46,o+46+nl));
+  m.set(name.replace(/^\//,''),async()=>{const s=at+30+v.getUint16(at+26,true)+v.getUint16(at+28,true),d=b.subarray(s,s+sz);if(!how)return d;if(how!==8)throw Error('Unsupported compression');return new Uint8Array(await new Response(new Blob([d]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer())});
+  o+=46+nl+v.getUint16(o+30,true)+v.getUint16(o+32,true)}return m}
+const at=(s,k)=>new RegExp('(?:^|[\\s:])'+k+'\\s*=\\s*"([^"]*)"').exec(s)?.[1];
+const I=[1,0,0,0,1,0,0,0,1,0,0,0],mat=s=>{const m=s?s.trim().split(/\s+/).map(Number):I;return m.length===12&&m.every(isFinite)?m:I};
+const mul=(a,b)=>{const r=[];for(let i=0;i<4;i++)for(let j=0;j<3;j++)r.push(a[i*3]*b[j]+a[i*3+1]*b[3+j]+a[i*3+2]*b[6+j]+(i===3?b[9+j]:0));return r};
+function readModel(x){const unit={micron:.001,millimeter:1,centimeter:10,inch:25.4,foot:304.8,meter:1000}[at(/<(?:\w+:)?model\b([^>]*)>/.exec(x)?.[1]||'','unit')]||1,obj=new Map(),items=[];let m;
+ for(const r=/<(?:\w+:)?object\b([^>]*)>([\s\S]*?)<\/(?:\w+:)?object>/g;m=r.exec(x);){const[,a,b]=m,V=[],T=[],C=[];let k;
+  for(const q=/<(?:\w+:)?vertex\b([^>]*)>/g;k=q.exec(b);){const s=/^\s*x="([^"]+)"\s+y="([^"]+)"\s+z="([^"]+)"/.exec(k[1]);s?V.push(+s[1],+s[2],+s[3]):V.push(+at(k[1],'x'),+at(k[1],'y'),+at(k[1],'z'))}
+  for(const q=/<(?:\w+:)?triangle\b([^>]*)>/g;k=q.exec(b);){const s=/^\s*v1="(\d+)"\s+v2="(\d+)"\s+v3="(\d+)"/.exec(k[1]);s?T.push(+s[1],+s[2],+s[3]):T.push(+at(k[1],'v1'),+at(k[1],'v2'),+at(k[1],'v3'))}
+  for(const q=/<(?:\w+:)?component\b([^>]*)>/g;k=q.exec(b);)C.push({id:at(k[1],'objectid'),path:at(k[1],'path'),m:mat(at(k[1],'transform'))});
+  obj.set(at(a,'id'),{V,T,C})}
+ for(const r=/<(?:\w+:)?item\b([^>]*)>/g;m=r.exec(x);)items.push({id:at(m[1],'objectid'),path:at(m[1],'path'),m:mat(at(m[1],'transform'))});return{unit,obj,items}}
+const hex=c=>/^#[0-9a-f]{6}/i.test(c||'')?[1,3,5].map(i=>parseInt(c.slice(i,i+2),16)/255):null;
+function put(out,V,T,m,c){const P=new Float64Array(V.length);for(let i=0;i<V.length;i+=3)for(let j=0;j<3;j++)P[i+j]=V[i]*m[j]+V[i+1]*m[3+j]+V[i+2]*m[6+j]+m[9+j];
+ const a=new Float32Array(T.length*6);let o=0;for(let t=0;t<T.length;t+=3){const p=[T[t]*3,T[t+1]*3,T[t+2]*3],u=[0,1,2].map(k=>P[p[1]+k]-P[p[0]+k]),w=[0,1,2].map(k=>P[p[2]+k]-P[p[0]+k]),n=[u[1]*w[2]-u[2]*w[1],u[2]*w[0]-u[0]*w[2],u[0]*w[1]-u[1]*w[0]],l=Math.hypot(...n)||1;
+  for(const q of p){a[o++]=P[q];a[o++]=P[q+1];a[o++]=P[q+2];a[o++]=n[0]/l;a[o++]=n[1]/l;a[o++]=n[2]/l}}out.push({a,c})}
+async function read3mf(b){const z=await unzip(b),txt=async n=>z.has(n)?dec.decode(await z.get(n)()):null,docs={},get=async p=>docs[p]??=readModel(await txt(p)||'');
+ let root='3D/3dmodel.model';const rel=await txt('_rels/.rels'),hit=rel&&[...rel.matchAll(/<Relationship\b([^>]*)>/g)].find(r=>/3dmodel$/.test(at(r[1],'Type')||''));if(hit)root=at(hit[1],'Target').replace(/^\//,'');
+ let cfg={};try{cfg=JSON.parse(await txt('Metadata/project_settings.config')||'{}')}catch{}
+ const ms=await txt('Metadata/model_settings.config'),ext={},plates=[],cols=[].concat(cfg.filament_colour||[]).map(hex);
+ if(ms){const d=new DOMParser().parseFromString(ms,'text/xml'),md=(e,k)=>[...e.children].find(c=>c.tagName==='metadata'&&c.getAttribute('key')===k)?.getAttribute('value');
+  for(const o of d.querySelectorAll('config>object')){const e=ext[o.getAttribute('id')]={x:+md(o,'extruder')||1,p:{}};for(const p of o.querySelectorAll('part'))e.p[p.getAttribute('id')]={x:+md(p,'extruder')||e.x,skip:(p.getAttribute('subtype')||'normal_part')!=='normal_part'}}
+  for(const p of d.querySelectorAll('config>plate'))plates.push({name:md(p,'plater_name'),set:new Set([...p.querySelectorAll('model_instance')].map(i=>md(i,'object_id')+'/'+(md(i,'instance_id')||0)))})}
+ const main=await get(root),seen={},groups=[];
+ const walk=async(path,id,m,out,e,top,depth)=>{const o=(await get(path)).obj.get(id);if(!o||depth>12)return;const part=e?.p[id];if(!top&&part?.skip)return;if(o.T.length)put(out,o.V,o.T,m,cols[((!top&&part?.x)||e?.x||1)-1]||null);for(const c of o.C)await walk((c.path||path).replace(/^\//,''),c.id,mul(c.m,m),out,e,false,depth+1)};
+ const u=main.unit;for(const it of main.items){const n=seen[it.id]=(seen[it.id]??-1)+1,key=it.id+'/'+n;let k=plates.findIndex(p=>p.set.has(key));if(k<0)k=0;const out=groups[k]??=[];await walk((it.path||root).replace(/^\//,''),it.id,mul(it.m,[u,0,0,0,u,0,0,0,u,0,0,0]),out,ext[it.id],true,0)}
+ const one=v=>[].concat(v??[])[0],pts=[].concat(cfg.printable_area||[]).map(s=>String(s).split('x').map(Number)),bed=pts.length>2?[Math.max(...pts.map(p=>p[0])),Math.max(...pts.map(p=>p[1]))]:null;
+ const pic=[...z.keys()].find(n=>/^Metadata\/plate_1\.png$/.test(n))||[...z.keys()].find(n=>/\.png$/i.test(n));
+ const facts=[one(cfg.printer_model),one(cfg.filament_settings_id)?.replace(/ @.*/,''),one(cfg.layer_height)&&one(cfg.layer_height)+' mm layers'].filter(Boolean);
+ return{plates:groups.map((g,i)=>({g,name:plates[i]?.name||'Plate '+(i+1)})).filter(p=>p.g.length),bed,facts,pic:pic?await z.get(pic)():null}}
+function readStl(b){const v=new DataView(b.buffer,b.byteOffset,b.length),n=b.length>84?v.getUint32(80,true):0,V=[];
+ if(n&&84+n*50<=b.length&&(84+n*50===b.length||!/^\s*solid/.test(dec.decode(b.subarray(0,80)))))for(let i=0;i<n;i++)for(let k=0;k<9;k++)V.push(v.getFloat32(84+i*50+12+k*4,true));
+ else for(const m of dec.decode(b).matchAll(/vertex\s+(\S+)\s+(\S+)\s+(\S+)/g))V.push(+m[1],+m[2],+m[3]);
+ if(!V.length)throw Error('No model found in this STL');const out=[];put(out,V,Array.from({length:V.length/3},(_,i)=>i),I,null);return{plates:[{g:out,name:'Model'}],bed:null,facts:[],pic:null}}
+// Viewer
+const cv=$('view'),gl=cv.getContext('webgl',{antialias:true});let yaw=-.65,pit=.5,zm=1,R=[],bed=[256,256],draw=()=>{},show=()=>{};
+function place(p,b){const lo=[1e9,1e9,1e9],hi=[-1e9,-1e9,-1e9];for(const{a}of p.g)for(let i=0;i<a.length;i+=6)for(let k=0;k<3;k++){const q=a[i+k];if(q<lo[k])lo[k]=q;if(q>hi[k])hi[k]=q}
+ const fits=b&&model.plates.length===1&&lo[0]>-1&&lo[1]>-1&&hi[0]<b[0]+1&&hi[1]<b[1]+1;return{off:[fits?b[0]/2:(lo[0]+hi[0])/2,fits?b[1]/2:(lo[1]+hi[1])/2,lo[2]],size:hi.map((h,i)=>h-lo[i]),mid:fits?[(lo[0]+hi[0]-b[0])/2,(lo[1]+hi[1]-b[1])/2]:[0,0]}}
+if(gl){const sh=(t,s)=>{const x=gl.createShader(t);gl.shaderSource(x,s);gl.compileShader(x);return x},pr=gl.createProgram();
+ gl.attachShader(pr,sh(gl.VERTEX_SHADER,'attribute vec3 p,n;uniform mat3 R;uniform vec3 S,O;varying vec3 v;void main(){vec3 q=R*(p-O);v=n;gl_Position=vec4(q.x*S.x,q.y*S.y,-q.z*S.z,1.);}'));
+ gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,'precision mediump float;varying vec3 v;uniform vec3 c;uniform float f;void main(){vec3 n=normalize(v);float l=.5+.38*max(dot(n,normalize(vec3(-.5,-.55,.9))),0.)+.14*max(dot(n,normalize(vec3(.9,-.2,.2))),0.);gl_FragColor=vec4(mix((c*.93+.05)*l*1.15,c,f),1.);}'));
+ gl.linkProgram(pr);gl.useProgram(pr);gl.enable(gl.DEPTH_TEST);const U=k=>gl.getUniformLocation(pr,k),u={R:U('R'),S:U('S'),O:U('O'),c:U('c'),f:U('f')},fl=gl.createBuffer(),gr=gl.createBuffer();let gn=0,H=0,span=256,far=256,M=[0,0];
+ const fill=(b,d)=>{gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,d,gl.STATIC_DRAW)};
+ const floor=()=>{const[x,y]=bed.map(v=>v/2),g=[];fill(fl,new Float32Array([[-x,-y],[x,-y],[x,y],[-x,-y],[x,y],[-x,y]].flatMap(([a,b])=>[a,b,-.6,0,0,1])));for(let i=-x;i<=x+.1;i+=bed[0]/8)g.push(i,-y,-.2,0,0,1,i,y,-.2,0,0,1);for(let i=-y;i<=y+.1;i+=bed[1]/8)g.push(-x,i,-.2,0,0,1,x,i,-.2,0,0,1);fill(gr,new Float32Array(g));gn=g.length/6};floor();
+ const col=k=>{const e=document.createElement('i');e.style.color=`var(${k})`;document.body.append(e);const c=getComputedStyle(e).color.match(/[\d.]+/g).slice(0,3).map(x=>x/255);e.remove();return c};
+ const use=(b,c,f,m,n,o)=>{gl.bindBuffer(gl.ARRAY_BUFFER,b);for(const[k,q]of[['p',0],['n',12]]){const l=gl.getAttribLocation(pr,k);gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,3,gl.FLOAT,false,24,q)}gl.uniform3fv(u.O,o);gl.uniform3fv(u.c,c);gl.uniform1f(u.f,f);gl.drawArrays(m,0,n)};
+ draw=()=>{const d=Math.min(devicePixelRatio||1,2),w=cv.clientWidth,h=cv.clientHeight;if(!w||!h)return;cv.width=w*d;cv.height=h*d;gl.viewport(0,0,cv.width,cv.height);
+  const s=zm*.9*Math.min(w/(span*1.42),h/(span*.7+H*.88)),cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pit),sp=Math.sin(pit),C=H*.5;
+  gl.uniformMatrix3fv(u.R,false,[cy,sy*sp,-sy*cp,-sy,cy*sp,-cy*cp,0,cp,sp]);gl.uniform3f(u.S,2*s/w,2*s/h,1/(4*(far+H)));
+  gl.clearColor(...col('--stage'),1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);const pc=col('--plate');use(fl,pc,1,gl.TRIANGLES,6,[...M,C]);use(gr,pc.map(x=>x*.8),1,gl.LINES,gn,[...M,C]);for(const r of R)use(r.b,r.c||col('--part'),0,gl.TRIANGLES,r.n,[r.o[0]+M[0],r.o[1]+M[1],r.o[2]+C])};
+ show=(p,q)=>{for(const r of R)gl.deleteBuffer(r.b);H=q?q.size[2]:0;M=q?q.mid:[0,0];far=Math.max(...bed,...(q?q.size:[]));span=q?Math.max(q.size[0],q.size[1],60):Math.max(...bed);floor();R=p?p.g.map(g=>{const b=gl.createBuffer();fill(b,g.a);return{b,c:g.c,n:g.a.length/6,o:q.off}}):[];draw()};
+ const lim=v=>Math.max(-.4,Math.min(1.57,v));let D=null;cv.onpointerdown=e=>{D=[e.clientX,e.clientY];cv.setPointerCapture(e.pointerId)};cv.onpointermove=e=>{if(!D)return;yaw+=(e.clientX-D[0])*.008;pit=lim(pit+(e.clientY-D[1])*.008);D=[e.clientX,e.clientY];draw()};cv.onpointerup=cv.onpointercancel=()=>D=null;
+ const z=k=>{zm=Math.max(.5,Math.min(8,zm*k));draw()};$('in').onclick=()=>z(1.25);$('out').onclick=()=>z(.8);cv.addEventListener('wheel',e=>{if(e.ctrlKey||e.metaKey){e.preventDefault();z(Math.exp(-e.deltaY*.01))}},{passive:false});
+ cv.onkeydown=e=>{const k={ArrowLeft:[-.15,0],ArrowRight:[.15,0],ArrowUp:[0,-.12],ArrowDown:[0,.12]}[e.key];if(k){e.preventDefault();yaw+=k[0];pit=lim(pit+k[1]);draw()}};
+ const ro=new ResizeObserver(()=>draw());ro.observe(cv);const mo=new MutationObserver(()=>draw());mo.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});matchMedia('(prefers-color-scheme:dark)').addEventListener('change',()=>draw())}
+// Files. An entry is {file, name, note, get()} and, when it is on disk, path
+const isPrint=n=>/\.(3mf|stl)$/i.test(n)&&!n.startsWith('.');
+function rows(id,list,empty){const box=$(id);box.replaceChildren(...list.map(e=>{const b=document.createElement('button'),n=document.createElement('b'),s=document.createElement('span');n.textContent=e.name;s.textContent=e.note||'';b.append(n,s);b.setAttribute('aria-pressed',e===cur);b.onclick=()=>{say('');pick(e);scrollTo({top:0})};return b}));if(!list.length){const p=document.createElement('p');p.textContent=empty;box.append(p)}}
+const lists=()=>{rows('lib',lib,'The library is empty. Ask Claude to add a print.');rows('mine',mine,'Drop a file anywhere on this page. Files stay in this browser tab until you close or reload it.');if(disk.scanned){const q=$('find').value.toLowerCase();rows('disk',disk.filter(e=>e.file.toLowerCase().includes(q)),disk.length?'No names match.':'No 3MF or STL files in this folder.')}};
+function plateView(){const p=model.plates[plate];$('plates').replaceChildren(...(model.plates.length>1?model.plates.map((q,i)=>{const b=document.createElement('button');b.textContent=q.name;b.setAttribute('aria-pressed',i===plate);b.onclick=()=>{plate=i;plateView()};return b}):[]));
+ bed=model.bed||[256,256];$('pic').hidden=!!p;if(p){const q=place(p,model.bed);show(p,q);$('facts').textContent=[...model.facts,q.size.map(x=>Math.round(x*10)/10).join(' × ')+' mm',cur.time,cur.grams&&cur.grams+' g'].filter(Boolean).join(', ')}
+ else{show(null);$('facts').textContent=model.facts.join(', ')||'This file holds no model to show';if(model.pic){$('pic').src=URL.createObjectURL(new Blob([model.pic],{type:'image/png'}))}else{$('pic').hidden=true;$('msg').textContent='No preview in this file'}}}
+async function pick(e){cur=e;const t=++turn;lists();$('name').textContent=e.name;$('facts').textContent='';$('open').disabled=$('save').disabled=true;$('pic').hidden=true;$('plates').replaceChildren();$('msg').textContent='Loading the model';show(null);
+ try{const b=await e.get();if(t!==turn)return;$('open').disabled=$('save').disabled=false;await new Promise(r=>setTimeout(r,20));const m=await(/\.stl$/i.test(e.file)?readStl(b):read3mf(b));if(t!==turn)return;model=m;plate=0;$('msg').textContent=gl?'':'This browser cannot show 3D here';plateView()}
+ catch(x){if(t===turn){$('msg').textContent='No preview for this file';$('facts').textContent=x.message}}}
+function take(files){const ok=[...files].filter(f=>isPrint(f.name));if(!ok.length)return say('Only 3MF and STL files can be opened here.');const add=ok.map(f=>({file:f.name,name:f.name.replace(/\.\w+$/,''),note:(f.size/1048576).toFixed(1)+' MB',get:async()=>new Uint8Array(await f.arrayBuffer())}));mine=[...add,...mine];say('');pick(add[0])}
+$('add').onclick=()=>$('file').click();$('file').onchange=e=>{take(e.target.files);e.target.value=''};
+let over=0;addEventListener('dragenter',e=>{e.preventDefault();over++;document.body.classList.add('drop')});addEventListener('dragleave',()=>{if(--over<=0){over=0;document.body.classList.remove('drop')}});addEventListener('dragover',e=>e.preventDefault());addEventListener('drop',e=>{e.preventDefault();over=0;document.body.classList.remove('drop');if(e.dataTransfer.files.length)take(e.dataTransfer.files)});
+$('save').onclick=async()=>{if(!dl)return say('Downloads are not available in this view.');const e=cur;try{await dl.save({filename:e.file,data:new Blob([await e.get()])});say(`Saved ${e.file}. Open the download to start it in Bambu Studio.`)}catch(x){say(x.code==='declined'?'Download cancelled.':'The download did not work here ('+(x.code||x.message)+').')}};
+// The installed app: browse folders and launch Bambu Studio
+const denied=x=>/^EPERM/.test(x.message)?'This app needs permission to read, save and open files. Allow it, or use Download.':x.message;
+async function keep(e){if(e.path)return e.path;const b=await e.get(),d='~/Downloads/3D prints',[,n,x]=/^(.*)(\.\w+)$/.exec(e.file.replace(/[\/\\:]/g,'-'));await desk.fs.mkdir(d,{recursive:true});
+ for(let i=1;;i++){const p=`${d}/${n}${i>1?'-'+i:''}${x}`;if(!await desk.fs.exists(p)){await desk.fs.writeFile(p,b);return p}const o=await desk.fs.readFile(p);if(o.length===b.length&&o.every((v,k)=>v===b[k]))return p}}
+async function launch(p){if(await desk.os.platform()==='darwin'){const full=await desk.fs.realpath(p),code=await new Promise((ok,no)=>{const c=desk.childProcess.spawn('/usr/bin/open',['-a','BambuStudio',full]);c.on('error',no);c.on('exit',ok)});if(code===0)return}await desk.shell.openPath(p)}
+$('open').onclick=async()=>{const e=cur;$('open').disabled=true;say('Opening Bambu Studio');try{await launch(await keep(e));say(`${e.name} is opening in Bambu Studio.`)}catch(x){say('Could not open it. '+denied(x))}$('open').disabled=false};
+async function scan(){const root=$('dir').value.trim().replace(/(.)\/+$/,'$1')||'~/Downloads';mem.set('print-dir',root);$('scan').disabled=true;say('');try{const found=[],look=async(d,deep)=>{const es=await desk.fs.readdir(d);for(const e of es)if(e.isFile&&isPrint(e.name))found.push([d,e.name]);if(deep)await Promise.all(es.filter(e=>e.isDirectory&&!e.name.startsWith('.')&&!/\.(app|photoslibrary|bundle)$/i.test(e.name)).slice(0,200).map(e=>look(d+'/'+e.name,false).catch(()=>{})))};await look(root,true);
+  const all=(await Promise.all(found.slice(0,2000).map(async([d,n])=>{try{const s=await desk.fs.stat(d+'/'+n);return{d,n,s}}catch{}}))).filter(Boolean).sort((a,b)=>b.s.mtimeMs-a.s.mtimeMs).slice(0,300);
+  disk=all.map(({d,n,s})=>({file:n,name:n.replace(/\.\w+$/,''),path:d+'/'+n,note:[d===root?'':d.slice(root.length+1),new Date(s.mtimeMs).toLocaleDateString(),(s.size/1048576).toFixed(1)+' MB'].filter(Boolean).join(', '),get:()=>desk.fs.readFile(d+'/'+n)}));disk.scanned=true;lists()}catch(x){say('Could not read that folder. '+denied(x))}$('scan').disabled=false}
+$('scan').onclick=scan;$('dir').value=mem.get('print-dir','~/Downloads');$('dir').oninput=()=>mem.set('print-dir',$('dir').value);$('dir').onkeydown=e=>{if(e.key==='Enter')scan()};$('find').oninput=()=>lists();
+const inst=s=>{$('inst').hidden=!(s==='available'||s==='installed');$('inst').textContent=s==='installed'?'Open the print app':'Install for one-click opening';$('inst').dataset.s=s};
+$('inst').onclick=async()=>{const o=$('inst').dataset.s==='installed'&&desk.install.open;try{const r=await desk.install[o?'open':'request']();if(r==='installed'){inst(r);say('Installed. In the app, Open in Bambu Studio works with one click.')}else if(r==='failed')say('That did not work. Use Download instead.')}catch(e){say(e.message)}};
+lists();(async()=>{try{const r=await fetch('prints.json');if(!r.ok)throw Error();lib=(await r.json()).map(p=>{let w;return{...p,file:p.file+'.3mf',get:()=>w??=(async()=>{const r=await fetch(p.file+'.json');if(!r.ok)throw Error('The library file did not load');return zip((await r.json()).map(e=>({name:e.name,data:e.text!=null?enc.encode(e.text):Uint8Array.from(atob(e.b64),c=>c.charCodeAt(0))})))})().catch(e=>{w=null;throw e})}});lists();if(!cur&&lib.length)pick(lib[0])}catch{const p=document.createElement('p');p.textContent='The library did not load. Reload the page to try again.';$('lib').replaceChildren(p);$('msg').textContent='Drop a 3MF or STL file here'}})();
+(async()=>{const c=window.claude;if(!c?.use)return;c.use('downloads').then(d=>dl=d).catch(()=>{});try{desk=await c.use('desktop')}catch{}
+ if(desk?.fs){$('open').hidden=$('mac').hidden=false;const k=document.createElement('canvas');k.width=k.height=256;const x=k.getContext('2d');x.fillStyle='#4b2fa0';x.beginPath();x.roundRect(12,12,232,232,52);x.fill();x.strokeStyle='#fff';x.lineWidth=16;x.lineJoin='round';x.beginPath();x.moveTo(128,56);x.lineTo(192,92);x.lineTo(192,164);x.lineTo(128,200);x.lineTo(64,164);x.lineTo(64,92);x.closePath();x.moveTo(64,92);x.lineTo(128,128);x.lineTo(192,92);x.moveTo(128,128);x.lineTo(128,200);x.stroke();desk.app.dock.setIcon(k.toDataURL()).catch(()=>{});
+  if(await desk.permissions.state('full-access').catch(()=>'')==='granted')scan()}
+ else if(desk?.install)inst(await desk.install.state().catch(()=>'unavailable'))})();
+}
+</script></body></html>

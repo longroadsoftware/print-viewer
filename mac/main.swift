@@ -1,0 +1,143 @@
+import Cocoa
+import WebKit
+import UniformTypeIdentifiers
+
+let kinds: Set<String> = ["3mf", "stl"]
+let saveFolder = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Downloads/3D prints", isDirectory: true)
+struct Fail: LocalizedError { let text: String; var errorDescription: String? { text } }
+
+/// Turns a path from the page into a real one.
+func resolve(_ path: String) -> URL { URL(fileURLWithPath: (path as NSString).expandingTildeInPath).standardizedFileURL.resolvingSymlinksInPath() }
+/// The page may read or open only 3MF and STL files.
+func printFile(_ path: String) throws -> URL {
+  let url = resolve(path)
+  guard kinds.contains(url.pathExtension.lowercased()) else { throw Fail(text: "Only 3MF and STL files can be opened.") }
+  return url
+}
+
+final class App: NSObject, NSApplicationDelegate, WKURLSchemeHandler, WKScriptMessageHandlerWithReply, WKNavigationDelegate, WKUIDelegate {
+  var window: NSWindow!, web: WKWebView!, waiting: [String] = [], ready = false, stopped = Set<ObjectIdentifier>()
+
+  func applicationDidFinishLaunching(_ note: Notification) {
+    buildMenu()
+    let config = WKWebViewConfiguration()
+    config.setURLSchemeHandler(self, forURLScheme: "printviewer")
+    config.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "native")
+    web = WKWebView(frame: .zero, configuration: config)
+    web.navigationDelegate = self; web.uiDelegate = self
+    window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 980, height: 860), styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
+    window.title = "3D Print Viewer"; window.contentView = web; window.minSize = NSSize(width: 420, height: 520)
+    window.center(); window.setFrameAutosaveName("main"); window.makeKeyAndOrderFront(nil)
+    NSApp.activate(ignoringOtherApps: true)
+    web.load(URLRequest(url: URL(string: "printviewer://app/index.html")!))
+  }
+  func applicationShouldTerminateAfterLastWindowClosed(_ app: NSApplication) -> Bool { true }
+  func application(_ app: NSApplication, open urls: [URL]) { waiting += urls.filter { $0.isFileURL }.map(\.path); flush() }
+  func webView(_ w: WKWebView, didFinish n: WKNavigation!) { ready = true; flush() }
+  func flush() {
+    guard ready else { return }
+    for path in waiting { web.callAsyncJavaScript("window.openDisk(path)", arguments: ["path": path], in: nil, in: .page) { _ in } }
+    waiting = []
+  }
+  // The page never leaves the app; web links open in the browser.
+  func webView(_ w: WKWebView, decidePolicyFor a: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+    if a.request.url?.scheme == "printviewer" { return decisionHandler(.allow) }
+    if a.navigationType == .linkActivated, let url = a.request.url, url.scheme == "https" { NSWorkspace.shared.open(url) }
+    decisionHandler(.cancel)
+  }
+  func webView(_ w: WKWebView, runOpenPanelWith p: WKOpenPanelParameters, initiatedByFrame f: WKFrameInfo, completionHandler: @escaping ([URL]?) -> Void) {
+    let panel = NSOpenPanel(); panel.allowsMultipleSelection = p.allowsMultipleSelection
+    panel.allowedContentTypes = kinds.compactMap { UTType(filenameExtension: $0) }
+    panel.beginSheetModal(for: window) { completionHandler($0 == .OK ? panel.urls : nil) }
+  }
+
+  // Serves the page itself, and the bytes of a chosen print file.
+  func webView(_ w: WKWebView, start task: WKURLSchemeTask) {
+    let url = task.request.url!, id = ObjectIdentifier(task)
+    DispatchQueue.global(qos: .userInitiated).async {
+      let result = Result { () -> (Data, String) in
+        if url.path == "/file", let path = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "path" })?.value {
+          return (try Data(contentsOf: printFile(path)), "application/octet-stream")
+        }
+        guard url.path == "/index.html", let page = Bundle.main.url(forResource: "index", withExtension: "html") else { throw Fail(text: "Not found") }
+        return (try Data(contentsOf: page), "text/html; charset=utf-8")
+      }
+      DispatchQueue.main.async {
+        if self.stopped.remove(id) != nil { return }
+        switch result {
+        case .success(let (data, type)):
+          task.didReceive(HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: ["Content-Type": type, "Content-Length": "\(data.count)"])!)
+          task.didReceive(data); task.didFinish()
+        case .failure(let error): task.didFailWithError(error)
+        }
+      }
+    }
+  }
+  func webView(_ w: WKWebView, stop task: WKURLSchemeTask) { stopped.insert(ObjectIdentifier(task)) }
+
+  // The few things the page can ask the Mac to do.
+  func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage, replyHandler: @escaping (Any?, String?) -> Void) {
+    guard m.frameInfo.isMainFrame, let q = m.body as? [String: Any], let op = q["op"] as? String else { return replyHandler(nil, "Bad request") }
+    let path = q["path"] as? String ?? ""
+    if op == "choose" {
+      let panel = NSOpenPanel(); panel.canChooseDirectories = true; panel.canChooseFiles = false; panel.prompt = "Browse"
+      panel.directoryURL = resolve(path)
+      return panel.beginSheetModal(for: window) { replyHandler($0 == .OK ? panel.url!.path : NSNull(), nil) }
+    }
+    if op == "launch" {
+      do {
+        let file = try printFile(path)
+        guard let studio = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.bambulab.bambu-studio") else { throw Fail(text: "Bambu Studio is not installed on this Mac. Get it from bambulab.com, then try again.") }
+        return NSWorkspace.shared.open([file], withApplicationAt: studio, configuration: NSWorkspace.OpenConfiguration()) { _, e in DispatchQueue.main.async { replyHandler(e == nil ? true : nil, e?.localizedDescription) } }
+      } catch { return replyHandler(nil, error.localizedDescription) }
+    }
+    DispatchQueue.global(qos: .userInitiated).async {
+      let result = Result { () -> Any in
+        let fm = FileManager.default
+        switch op {
+        case "readdir":
+          return try fm.contentsOfDirectory(at: resolve(path), includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsHiddenFiles]).map { u -> [String: Any] in
+            let dir = (try? u.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) ?? false
+            return ["name": u.lastPathComponent, "isDirectory": dir, "isFile": !dir] }
+        case "stat":
+          let a = try fm.attributesOfItem(atPath: resolve(path).path)
+          return ["size": a[.size] as? Int ?? 0, "mtimeMs": ((a[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0) * 1000]
+        case "exists": return fm.fileExists(atPath: resolve(path).path)
+        case "save":
+          let file = try printFile(path)
+          guard file.deletingLastPathComponent().path == saveFolder.resolvingSymlinksInPath().path, let data = Data(base64Encoded: q["data"] as? String ?? "") else { throw Fail(text: "That file cannot be saved.") }
+          try fm.createDirectory(at: saveFolder, withIntermediateDirectories: true)
+          try data.write(to: file, options: [.withoutOverwriting]); return true
+        default: throw Fail(text: "Unknown request")
+        }
+      }
+      DispatchQueue.main.async { switch result { case .success(let v): replyHandler(v, nil); case .failure(let e): replyHandler(nil, e.localizedDescription) } }
+    }
+  }
+
+  func buildMenu() {
+    let bar = NSMenu()
+    func add(_ title: String, _ items: [(String, Selector, String)]) {
+      let m = NSMenu(title: title); for (t, s, k) in items { m.addItem(withTitle: t, action: s, keyEquivalent: k) }
+      let i = NSMenuItem(); i.submenu = m; bar.addItem(i)
+    }
+    add("3D Print Viewer", [("About 3D Print Viewer", #selector(NSApplication.orderFrontStandardAboutPanel(_:)), ""), ("Hide 3D Print Viewer", #selector(NSApplication.hide(_:)), "h"), ("Quit 3D Print Viewer", #selector(NSApplication.terminate(_:)), "q")])
+    add("Edit", [("Undo", Selector(("undo:")), "z"), ("Cut", #selector(NSText.cut(_:)), "x"), ("Copy", #selector(NSText.copy(_:)), "c"), ("Paste", #selector(NSText.paste(_:)), "v"), ("Select All", #selector(NSText.selectAll(_:)), "a")])
+    add("Window", [("Minimize", #selector(NSWindow.performMiniaturize(_:)), "m"), ("Close", #selector(NSWindow.performClose(_:)), "w")])
+    NSApp.mainMenu = bar
+  }
+}
+let app = NSApplication.shared, delegate = App()
+app.delegate = delegate; app.setActivationPolicy(.regular)
+#if SELFTEST
+DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
+  let out = URL(fileURLWithPath: CommandLine.arguments[1])
+  delegate.web.callAsyncJavaScript(CommandLine.arguments[2], arguments: [:], in: nil, in: .page) { r in
+    var text = "\(r)"; if case .success(let v) = r { text = "\(v)" }
+    try? text.write(to: out.appendingPathComponent("test.txt"), atomically: true, encoding: .utf8)
+    delegate.web.takeSnapshot(with: nil) { img, _ in
+      if let t = img?.tiffRepresentation, let b = NSBitmapImageRep(data: t)?.representation(using: .png, properties: [:]) { try? b.write(to: out.appendingPathComponent("test.png")) }
+      exit(0) } }
+}
+#endif
+app.run()
