@@ -20,9 +20,10 @@ func picked(_ url: URL?) -> Any { guard let path: String = url?.path else { retu
 /// Words for the page. EPERM marks a permission problem, as it does in the Claude app.
 func explain(_ error: Error) -> String {
   let e = error as NSError
-  // Reading a file that is only a cloud placeholder fails this way when its cloud app cannot download it.
+  // A file that is only a cloud placeholder can fail in several ways when its cloud app cannot download it.
   let under = e.userInfo[NSUnderlyingErrorKey] as? NSError ?? e
-  if under.domain == NSPOSIXErrorDomain, under.code == Int(EDEADLK) {
+  let path = e.userInfo[NSFilePathErrorKey] as? String ?? (e.userInfo[NSURLErrorKey] as? URL)?.path
+  if (under.domain == NSPOSIXErrorDomain && under.code == Int(EDEADLK)) || path.map(onlineOnly) == true {
     return "This file is stored online, and its contents are not on this Mac. Open the app it is stored with, such as OneDrive, sign in, and try again. If you no longer have that app, download the file from its website."
   }
   guard e.domain == NSCocoaErrorDomain else { return e.localizedDescription }
