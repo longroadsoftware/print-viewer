@@ -1,5 +1,8 @@
 import Foundation
 
+/// True when only the name is on this Mac and the contents are still in the cloud. Checking does not download anything.
+func onlineOnly(_ path: String) -> Bool { var s = stat(); return lstat(path, &s) == 0 && s.st_flags & UInt32(SF_DATALESS) != 0 }
+
 /// Finds every 3MF and STL file under a folder, however deep. It only reads names, sizes and dates.
 /// The page asks for what is new a few times a second, so results show while the search runs.
 final class Search {
@@ -35,7 +38,7 @@ final class Search {
         if skip.contains(url.path) { walk.skipDescendants(); continue }
         guard kinds.contains(url.pathExtension.lowercased()), let v = try? url.resourceValues(forKeys: keys), v.isRegularFile == true else { continue }
         if let id = v.fileResourceIdentifier as? NSObject, !seen.insert(id).inserted { continue }
-        let item: [String: Any] = ["path": url.path, "size": v.fileSize ?? 0, "at": (v.contentModificationDate?.timeIntervalSince1970 ?? 0) * 1000]
+        let item: [String: Any] = ["path": url.path, "size": v.fileSize ?? 0, "online": onlineOnly(url.path), "at": (v.contentModificationDate?.timeIntervalSince1970 ?? 0) * 1000]
         lock.withLock { items.append(item) }
       }
     }

@@ -20,6 +20,11 @@ func picked(_ url: URL?) -> Any { guard let path: String = url?.path else { retu
 /// Words for the page. EPERM marks a permission problem, as it does in the Claude app.
 func explain(_ error: Error) -> String {
   let e = error as NSError
+  // Reading a file that is only a cloud placeholder fails this way when its cloud app cannot download it.
+  let under = e.userInfo[NSUnderlyingErrorKey] as? NSError ?? e
+  if under.domain == NSPOSIXErrorDomain, under.code == Int(EDEADLK) {
+    return "This file is stored online, and its contents are not on this Mac. Open the app it is stored with, such as OneDrive, sign in, and try again. If you no longer have that app, download the file from its website."
+  }
   guard e.domain == NSCocoaErrorDomain else { return e.localizedDescription }
   switch e.code {
   case NSFileReadNoPermissionError, NSFileWriteNoPermissionError: return "EPERM: " + e.localizedDescription
@@ -141,6 +146,7 @@ final class App: NSObject, NSApplicationDelegate, WKURLSchemeHandler, WKScriptMe
       } catch { return replyHandler(nil, error.localizedDescription) }
     #if SELFTEST
     case "agree": Support.agree = path == "yes"; return replyHandler(true, nil)
+    case "explainonline": return replyHandler(explain(NSError(domain: NSCocoaErrorDomain, code: NSFileReadUnknownError, userInfo: [NSUnderlyingErrorKey: NSError(domain: NSPOSIXErrorDomain, code: Int(EDEADLK))])), nil)
     case "requests": return replyHandler(Support.requests, nil)
     #endif
     default: break
@@ -155,7 +161,7 @@ final class App: NSObject, NSApplicationDelegate, WKURLSchemeHandler, WKScriptMe
             return ["name": u.lastPathComponent, "isDirectory": dir, "isFile": !dir] }
         case "stat":
           let a = try fm.attributesOfItem(atPath: resolve(path).path)
-          return ["size": a[.size] as? Int ?? 0, "mtimeMs": ((a[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0) * 1000]
+          return ["online": onlineOnly(resolve(path).path), "size": a[.size] as? Int ?? 0, "mtimeMs": ((a[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0) * 1000]
         case "find":
           let root = resolve(path); _ = try fm.contentsOfDirectory(atPath: root.path)  // says why if the folder itself cannot be read
           let next = Search(root)
@@ -193,7 +199,8 @@ final class App: NSObject, NSApplicationDelegate, WKURLSchemeHandler, WKScriptMe
 let app = NSApplication.shared, delegate = App()
 app.delegate = delegate; app.setActivationPolicy(.regular)
 #if SELFTEST
-DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
+func selfTest() {
+  guard delegate.ready else { return DispatchQueue.main.asyncAfter(deadline: .now() + 0.2, execute: selfTest) }  // wait for the page
   let out = URL(fileURLWithPath: CommandLine.arguments[1])
   delegate.web.callAsyncJavaScript(CommandLine.arguments[2], arguments: [:], in: nil, in: .page) { r in
     var text = "\(r)"; if case .success(let v) = r { text = "\(v)" }
@@ -202,5 +209,6 @@ DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
       if let t = img?.tiffRepresentation, let b = NSBitmapImageRep(data: t)?.representation(using: .png, properties: [:]) { try? b.write(to: out.appendingPathComponent("test.png")) }
       exit(0) } }
 }
+DispatchQueue.main.asyncAfter(deadline: .now() + 1, execute: selfTest)
 #endif
 app.run()
