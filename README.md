@@ -1,0 +1,54 @@
+# 3D Print Viewer
+
+See what's inside a 3MF or STL file before you print it, then open it in Bambu Studio with one click.
+
+**Not released yet.** There is no download here so far. You can build it yourself with the steps below.
+
+## What it does
+
+- Shows the model in 3D on its build plate. Drag or use the arrow keys to turn it, and pinch or use the buttons to zoom.
+- Shows each part in its filament color, with a button for each plate.
+- Lists the printer, filament, layer height and size when the file includes them.
+- Lists the 3MF and STL files in a folder you choose, newest first.
+- Opens the file in Bambu Studio. Files already on your Mac open where they are. Files you drop in are saved to `Downloads/3D prints` first, and nothing already there is overwritten.
+
+It makes no network connections of its own, has no accounts and collects nothing.
+
+## What you need
+
+- macOS 13.3 or later, Apple silicon or Intel. So far it has been run on macOS 14 (Intel) and macOS 26 (Apple silicon).
+- Bambu Studio, for the Open button. The preview works without it.
+
+There is also a single web page that shows previews in a current browser, offline. It can't open Bambu Studio.
+
+## Good to know
+
+- Painted colors aren't shown yet. A painted part appears in one color.
+- 3MF files over 4 GB don't open.
+- Very large files use a lot of memory. A 100 MB STL used about 1.2 GB.
+
+## Build it
+
+You need the Xcode command line tools and Python 3.
+
+```bash
+./build.sh test
+```
+
+The app and the web page end up in `dist/`. The page tests also need Playwright: `python3 tests/test_page.py`.
+
+## Working on the code
+
+`web/index.html` is the whole interface. `tools/package.py` turns it into the Mac and browser versions by replacing exact text, and stops with an error if that text has changed. `mac/main.swift` is the window and the link to macOS.
+
+Rules that every change keeps, with a test when you touch one:
+
+1. Never overwrite or delete a user's file.
+2. Enforce file limits in Swift, not only in the page: read and open 3MF and STL only, and save only directly inside `Downloads/3D prints`.
+3. Treat file contents, names and metadata as untrusted. Show them as text, never as HTML.
+
+## License
+
+Copyright 2027 Long Road Software LLC. All rights reserved. The source is here to read; no open-source license is granted.
+
+Not made or endorsed by Bambu Lab. Bambu Studio is their software and name.
