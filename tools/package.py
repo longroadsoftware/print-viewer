@@ -43,4 +43,4 @@ html=sub(b,('<button id="open" class="btn main" hidden disabled>Open in Bambu St
 i=html.index("// The installed app"); j=html.index("lists();$('msg')"); html=html[:i]+html[j:]
 k=html.index("(async()=>{const c=window.claude;if"); html=html[:k]+"}\n</script></body></html>\n"
 html=re.sub(r'<section id="mac".*?</section>\n','',html,flags=re.S)
-(OUT/'index.html').write_text(mac); (DIST/'3D Print Viewer.html').write_text(html); print('pages made')
+(OUT/'index.html').write_text(mac); (DIST/'Brimlook.html').write_text(html); print('pages made')

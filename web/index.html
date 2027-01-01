@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
-<title>3D print viewer</title>
+<title>Brimlook</title>
 <meta name="claude:search" content="A viewer and launcher for 3D print files. Pick a print from the library, drop in any 3MF or STL, or browse a folder in the installed app, turn the model on its build plate, then open it in Bambu Studio. Shows printer, filament, layers and size. Filament-coloured parts on a grey plate. Also a 3MF viewer or STL previewer.">
 <script type="application/json" id="claude-artifacts-manifest">{"permissions":["full-access"]}</script>
 <style>
@@ -43,7 +43,7 @@ section{margin-top:28px}.bar{justify-content:space-between;margin-bottom:10px}
 .list p{grid-column:1/-1;padding:14px 10px;color:var(--soft)}
 #dir{flex:1 1 220px}#find{flex:1 1 160px}
 </style>
-<main><div id="head"><div><h1 id="name">3D print viewer</h1><p id="facts">Pick a print, or drop a 3MF or STL file here.</p></div>
+<main><div id="head"><div><h1 id="name">Brimlook</h1><p id="facts">Pick a print, or drop a 3MF or STL file here.</p></div>
 <div id="acts"><button id="open" class="btn main" hidden disabled>Open in Bambu Studio</button><button id="inst" class="btn main" hidden>Install for one-click opening</button><button id="save" class="btn" disabled>Download</button></div></div>
 <p id="note" role="status"></p>
 <section id="mac" hidden><div class="bar"><h2>On this computer</h2></div><div class="bar"><input id="dir" aria-label="Folder to browse" spellcheck="false"><button id="scan" class="btn">Browse folder</button><input id="find" type="search" placeholder="Filter by name" aria-label="Filter by name"></div><div class="list" id="disk"><p>Browse a folder to list its 3MF and STL files, newest first.</p></div></section>

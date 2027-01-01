@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
 	<key>CFBundleDisplayName</key>
-	<string>3D Print Viewer</string>
+	<string>Brimlook</string>
 	<key>CFBundleDocumentTypes</key>
 	<array>
 		<dict>
@@ -27,13 +27,13 @@
 	<key>CFBundleIdentifier</key>
 	<string>com.longroadsoftware.print-viewer</string>
 	<key>CFBundleName</key>
-	<string>3D Print Viewer</string>
+	<string>Brimlook</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
 	<string>1.0.1</string>
 	<key>CFBundleVersion</key>
-	<string>2</string>
+	<string>3</string>
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.graphics-design</string>
 	<key>LSMinimumSystemVersion</key>

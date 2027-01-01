@@ -7,7 +7,7 @@ WANT={'two-plates-two-colors.3mf':'20 × 30 × 30 mm','binary.stl':'20 × 30 × 
 with sync_playwright() as p:
     b=p.chromium.launch(args=['--use-gl=swiftshader','--enable-unsafe-swiftshader']); g=b.new_page(viewport={'width':900,'height':800})
     errors=[]; g.on('pageerror',lambda e:errors.append(str(e)))
-    g.goto((ROOT/'dist/3D Print Viewer.html').as_uri())
+    g.goto((ROOT/'dist/Brimlook.html').as_uri())
     for f,want in WANT.items():
         g.set_input_files('#file',str(FIX/f)); g.wait_for_timeout(800); got=g.inner_text('#facts'); assert want in got,(f,got); print('pass',f)
     g.set_viewport_size({'width':380,'height':800}); assert g.evaluate('document.documentElement.scrollWidth')<=380; print('pass phone width')

@@ -39,7 +39,7 @@ final class App: NSObject, NSApplicationDelegate, WKURLSchemeHandler, WKScriptMe
     web = WKWebView(frame: .zero, configuration: config)
     web.navigationDelegate = self; web.uiDelegate = self
     window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 980, height: 860), styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
-    window.title = "3D Print Viewer"; window.contentView = web; window.minSize = NSSize(width: 420, height: 520)
+    window.title = "Brimlook"; window.contentView = web; window.minSize = NSSize(width: 420, height: 520)
     window.center(); window.setFrameAutosaveName("main"); window.makeKeyAndOrderFront(nil)
     NSApp.activate(ignoringOtherApps: true)
     web.load(URLRequest(url: URL(string: "printviewer://app/index.html")!))
@@ -141,7 +141,7 @@ final class App: NSObject, NSApplicationDelegate, WKURLSchemeHandler, WKScriptMe
       let m = NSMenu(title: title); for (t, s, k) in items { m.addItem(withTitle: t, action: s, keyEquivalent: k) }
       let i = NSMenuItem(); i.submenu = m; bar.addItem(i)
     }
-    add("3D Print Viewer", [("About 3D Print Viewer", #selector(NSApplication.orderFrontStandardAboutPanel(_:)), ""), ("Hide 3D Print Viewer", #selector(NSApplication.hide(_:)), "h"), ("Quit 3D Print Viewer", #selector(NSApplication.terminate(_:)), "q")])
+    add("Brimlook", [("About Brimlook", #selector(NSApplication.orderFrontStandardAboutPanel(_:)), ""), ("Hide Brimlook", #selector(NSApplication.hide(_:)), "h"), ("Quit Brimlook", #selector(NSApplication.terminate(_:)), "q")])
     add("Edit", [("Undo", Selector(("undo:")), "z"), ("Cut", #selector(NSText.cut(_:)), "x"), ("Copy", #selector(NSText.copy(_:)), "c"), ("Paste", #selector(NSText.paste(_:)), "v"), ("Select All", #selector(NSText.selectAll(_:)), "a")])
     add("Window", [("Minimize", #selector(NSWindow.performMiniaturize(_:)), "m"), ("Close", #selector(NSWindow.performClose(_:)), "w")])
     NSApp.mainMenu = bar
