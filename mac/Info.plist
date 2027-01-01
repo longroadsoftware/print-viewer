@@ -1,12 +1,50 @@
-<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0"><dict>
-<key>CFBundleName</key><string>3D Print Viewer</string><key>CFBundleDisplayName</key><string>3D Print Viewer</string>
-<key>CFBundleIdentifier</key><string>com.longroadsoftware.print-viewer</string><key>CFBundleExecutable</key><string>PrintViewer</string>
-<key>CFBundlePackageType</key><string>APPL</string><key>CFBundleShortVersionString</key><string>1.0</string><key>CFBundleVersion</key><string>1</string>
-<key>CFBundleIconFile</key><string>AppIcon</string><key>LSMinimumSystemVersion</key><string>13.3</string><key>NSHighResolutionCapable</key><true/>
-<key>LSApplicationCategoryType</key><string>public.app-category.graphics-design</string>
-<key>NSDownloadsFolderUsageDescription</key><string>To list your 3MF and STL files and save prints you open.</string>
-<key>NSDocumentsFolderUsageDescription</key><string>To list the 3MF and STL files in the folder you chose.</string>
-<key>NSDesktopFolderUsageDescription</key><string>To list the 3MF and STL files in the folder you chose.</string>
-<key>CFBundleDocumentTypes</key><array><dict><key>CFBundleTypeName</key><string>3D print file</string><key>CFBundleTypeRole</key><string>Viewer</string><key>LSHandlerRank</key><string>Alternate</string><key>CFBundleTypeExtensions</key><array><string>3mf</string><string>stl</string></array></dict></array>
-</dict></plist>
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDisplayName</key>
+	<string>3D Print Viewer</string>
+	<key>CFBundleDocumentTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeExtensions</key>
+			<array>
+				<string>3mf</string>
+				<string>stl</string>
+			</array>
+			<key>CFBundleTypeName</key>
+			<string>3D print file</string>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>LSHandlerRank</key>
+			<string>Alternate</string>
+		</dict>
+	</array>
+	<key>CFBundleExecutable</key>
+	<string>PrintViewer</string>
+	<key>CFBundleIconFile</key>
+	<string>AppIcon</string>
+	<key>CFBundleIdentifier</key>
+	<string>com.longroadsoftware.print-viewer</string>
+	<key>CFBundleName</key>
+	<string>3D Print Viewer</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>1.0.1</string>
+	<key>CFBundleVersion</key>
+	<string>2</string>
+	<key>LSApplicationCategoryType</key>
+	<string>public.app-category.graphics-design</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>13.3</string>
+	<key>NSDesktopFolderUsageDescription</key>
+	<string>To list the 3MF and STL files in the folder you chose.</string>
+	<key>NSDocumentsFolderUsageDescription</key>
+	<string>To list the 3MF and STL files in the folder you chose.</string>
+	<key>NSDownloadsFolderUsageDescription</key>
+	<string>To list your 3MF and STL files and save prints you open.</string>
+	<key>NSHighResolutionCapable</key>
+	<true/>
+</dict>
+</plist>
