@@ -10,7 +10,7 @@ function redraw(){if(held)return;const i=[...$('disk').children].indexOf(documen
 $('disk').onpointerdown=()=>held=true;addEventListener('pointerup',()=>setTimeout(()=>held=false));addEventListener('pointercancel',()=>held=false);
 async function hunt(){while($('scan').disabled)await new Promise(r=>setTimeout(r,50));const root=$('dir').value.trim()||'~';mem.set('print-dir',root);endHunt();const id=huntId;say('');
  try{await desk.native('find',root)}catch(x){return say('Could not read that folder. '+denied(x))}
- if(id!==huntId)return;hunting=true;$('deep').textContent='Stop';const list=[];list.scanned=true;disk=list;let drawn=-1,last=0;
+ if(id!==huntId)return;hunting=true;$('deep').textContent='Stop';const list=[];list.scanned=true;disk=list;$('disk').replaceChildren();$('more').hidden=true;let drawn=-1,last=0;
  for(;;){let r;try{r=await desk.native('found',String(list.length))}catch(x){if(id===huntId){endHunt();say(x.message)}return}if(id!==huntId)return;
   for(const f of r.items){const file=f.path.split('/').pop(),d=where(f.path),rel=d===r.root?'':d.startsWith(r.root+'/')?d.slice(r.root.length+1):d.replace(/^\//,'');list.push({file,name:file.replace(/\.\w+$/,''),path:f.path,at:f.at,size:f.size,in:rel,note:[rel,new Date(f.at).toLocaleDateString(),(f.size/1048576).toFixed(1)+' MB'].filter(Boolean).join(', '),get:()=>desk.fs.readFile(f.path)})}
   const now=Date.now();if(r.done){hunting=false;$('deep').textContent='Search all subfolders';held=false;redraw();const n=new Set(list.map(e=>where(e.path))).size;
@@ -22,7 +22,7 @@ $('more').onclick=()=>{most+=300;lists()};
 $('show').onclick=async()=>{try{await desk.native('reveal',cur.path)}catch(x){say('Could not show it. '+denied(x))}};
 // Help and feedback
 let can=false;
-window.openSupport=async()=>{const s=await desk.native('support');can=s.send;$('send').hidden=!can;$('mail').classList.toggle('main',!can);$('sent').textContent=(can?'Nothing is sent until you press Send. ':'Email instead opens a message in your mail app. ')+'Brimlook adds these lines and nothing else:\n'+s.details;$('supnote').textContent='';$('reply').value||=mem.get('reply','');if(!$('sup').open)$('sup').showModal()};
+window.openSupport=async()=>{const s=await desk.native('support');can=s.send;$('send').hidden=!can;$('mail').classList.toggle('main',!can);$('sent').textContent=(can?'Nothing is sent until you press Send. ':'Email instead opens a message in your mail app. ')+(can?'Brimlook adds these lines, and a random number that stands for this copy:':'Brimlook adds these lines:')+'\n'+s.details;$('supnote').textContent='';$('reply').value||=mem.get('reply','');if(!$('sup').open)$('sup').showModal()};
 $('help').onclick=()=>window.openSupport();$('shut').onclick=()=>$('sup').close();
 $('send').onclick=async()=>{$('send').disabled=true;$('supnote').textContent='Sending';try{const r=await desk.native('send',$('kind').value,JSON.stringify({text:$('words').value,reply:$('reply').value}));
   if(r===false)$('supnote').textContent='Not sent.';else{mem.set('reply',$('reply').value.trim());$('words').value='';$('supnote').textContent='Sent. Thank you.'+(r?` Your reference is ${r}.`:'')+($('reply').value.trim()?' We will reply by email.':'')}}catch(x){$('supnote').textContent=x.message}$('send').disabled=false};

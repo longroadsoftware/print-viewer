@@ -143,7 +143,7 @@ enum Support {
     #else
     if UserDefaults.standard.bool(forKey: "supportAllowed") { return then(true) }
     let a = NSAlert(); a.messageText = "Send this to Brimlook support?"
-    a.informativeText = "Your message goes over the internet to Long Road Software, who make Brimlook. It holds what you wrote, your email address if you gave one, and the app and macOS versions. Brimlook asks only this once, and sends only when you press Send."
+    a.informativeText = "Your message goes over the internet to Long Road Software, who make Brimlook. It holds what you wrote, your email address if you gave one, the app and macOS versions, the type of Mac, and a random number that stands for this copy. Brimlook asks only this once, and sends only when you press Send."
     a.addButton(withTitle: "Send"); a.addButton(withTitle: "Cancel")
     a.beginSheetModal(for: window) { let ok = $0 == .alertFirstButtonReturn; if ok { UserDefaults.standard.set(true, forKey: "supportAllowed") }; then(ok) }
     #endif

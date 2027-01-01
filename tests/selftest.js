@@ -24,7 +24,7 @@ check('launch of another file type is refused', !!(await native('launch', '/etc/
 check('read of another file type is refused', await fetch('/file?path=/etc/hosts').then(async r => !r.ok && !(await r.text()).includes('localhost'), () => true), 'read');
 // Search every subfolder
 const $ = i => document.getElementById(i), until = async (f, ms = 8000) => { const t = Date.now(); while (!f() && Date.now() - t < ms) await wait(50); };
-$('dir').value = '__TREE__'; $('deep').click(); await until(() => /^(Found|No |Stopped)/.test(el('hunt')));
+$('dir').value = '__TREE__'; $('deep').click(); await until(() => el('deep') === 'Stop'); check('an unfinished search does not say there are no files', !el('disk').includes('No 3MF'), el('disk')); await until(() => /^(Found|No |Stopped)/.test(el('hunt')));
 check('search counts every file, and the folder it could not read', el('hunt').startsWith('Found 323 files in 4 folders. 1 folder could not be read'), el('hunt'));
 check('search shows 300, then the rest', $('disk').children.length === 300 && el('more') === 'Show more (23 left)', $('disk').children.length + ' ' + el('more'));
 $('more').click(); check('show more', $('disk').children.length === 323 && $('more').hidden, $('disk').children.length);
