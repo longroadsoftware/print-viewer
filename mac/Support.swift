@@ -6,7 +6,7 @@ import CryptoKit
 /// Builds without an enrolment key in Info.plist (any build from source) offer email instead.
 enum Support {
   static let address = "https://support-relay.checkandroll.app", email = "support@longroadsoftware.com", product = "Brimlook"
-  static let kinds: [String: String] = ["help": "Question", "feature": "Idea", "comment": "Comment", "problem": "Problem"]
+  static let kinds: [String: String] = ["help": "Question", "feature": "Idea or feedback", "problem": "Problem"]
   static let longest = 20_000
   static let service = "com.longroadsoftware.print-viewer.relay"
   struct Own: Codable { var install: String, id: String?, key: String? }

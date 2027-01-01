@@ -34,7 +34,7 @@ if [ "${1:-}" = test ]; then
   "$T/Contents/MacOS/PrintViewer" "$PWD/build" "$JS" > build/selftest.log 2>&1 & P=$!
   for _ in $(seq 80); do kill -0 $P 2>/dev/null || break; sleep .5; done
   kill $P 2>/dev/null || true
-  rmdir build/locked; chmod 755 build/tree/locked
+  rmdir build/locked; chmod 755 build/tree/locked; rm -rf build/tree
   rm -rf ~/Library/{WebKit,Caches,HTTPStorages}/com.longroadsoftware.print-viewer.selftest
   cat build/test.txt; echo
   grep -q '^ALL PASS' build/test.txt

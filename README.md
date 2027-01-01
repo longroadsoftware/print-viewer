@@ -9,10 +9,10 @@ See what's inside a 3MF or STL file before you print it, then open it in Bambu S
 - Shows the model in 3D on its build plate. Drag or use the arrow keys to turn it, and pinch or use the buttons to zoom.
 - Shows each part in its filament color, with a button for each plate.
 - Lists the printer, filament, layer height and size when the file includes them.
-- Lists the 3MF and STL files in a folder you choose, newest first.
+- Lists the 3MF and STL files in a folder you choose, or finds every one in all its subfolders. Hidden folders and the insides of apps are left out.
 - Opens the file in Bambu Studio. Files already on your Mac open where they are. Files you drop in are saved to `Downloads/3D prints` first, and nothing already there is overwritten.
 
-It makes no network connections of its own, has no accounts and collects nothing.
+It has no accounts and collects nothing. The Mac app goes online for one thing: sending a message you wrote in Help and feedback, when you press Send. The message holds your words, your email address if you give one, the app and macOS versions, the type of Mac, and a random number made for this purpose that tells our support service which copy it came from. It never adds file names, folder names or your Mac's name.
 
 ## What you need
 
@@ -35,7 +35,7 @@ You need the Xcode command line tools and Python 3.
 ./build.sh test
 ```
 
-The app and the web page end up in `dist/`. The page tests also need Playwright: `python3 tests/test_page.py`.
+The app and the web page end up in `dist/`. A copy you build yourself offers email for support, because the key for our support service is not in this repository. The page tests also need Playwright: `python3 tests/test_page.py`.
 
 ## Working on the code
 
