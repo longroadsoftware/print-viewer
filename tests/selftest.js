@@ -6,14 +6,15 @@ await window.openDisk('__FIX__/two-plates-two-colors.3mf'); await wait(600);
 check('3MF facts', el('facts').includes('20 × 30 × 30 mm') && el('facts').includes('P3C'), el('facts'));
 check('two plates', document.querySelectorAll('#plates button').length === 2, el('plates'));
 for (const f of ['binary.stl', 'ascii.stl']) { await window.openDisk('__FIX__/' + f); await wait(300); check(f, el('facts').includes('20 × 30 × 10 mm'), el('facts')); }
+for (const f of ['cura.gcode', 'bambu.gcode']) { await window.openDisk('__FIX__/' + f); await wait(300); check(f, el('facts').includes('10 layers') && el('facts').includes('20 × 30 × 2 mm'), el('facts')); }
 await window.openDisk('__FIX__/damaged.3mf'); await wait(300);
 check('damaged file is reported', el('msg').includes('No preview'), el('msg'));
 document.getElementById('dir').value = '__FIX__'; document.getElementById('scan').click(); await wait(800);
-check('folder list', document.querySelectorAll('#disk button').length === 4, el('disk'));
+check('folder list', document.querySelectorAll('#disk button').length === 6, el('disk'));
 document.getElementById('dir').value = '__LOCK__'; document.getElementById('scan').click(); await wait(500);
 check('locked folder explains permission', el('note').includes('needs permission for that folder'), el('note'));
 document.getElementById('dir').value = '__FIX__'; document.getElementById('choose').click(); await wait(800);
-check('choose folder fills the field and lists files', el('note') === '' && document.querySelectorAll('#disk button').length === 4, el('note'));
+check('choose folder fills the field and lists files', el('note') === '' && document.querySelectorAll('#disk button').length === 6, el('note'));
 const picked = await native('choose', '__FIX__'), none = await native('choose', '');
 check('choose folder returns a path', picked.v === '__FIX__', JSON.stringify(picked));
 check('cancelled choose folder returns nothing', !none.e && !none.v, JSON.stringify(none));

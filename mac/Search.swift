@@ -3,7 +3,7 @@ import Foundation
 /// True when only the name is on this Mac and the contents are still in the cloud. Checking does not download anything.
 func onlineOnly(_ path: String) -> Bool { var s = stat(); return lstat(path, &s) == 0 && s.st_flags & UInt32(SF_DATALESS) != 0 }
 
-/// Finds every 3MF and STL file under a folder, however deep. It only reads names, sizes and dates.
+/// Finds every 3MF, STL and G-code file under a folder, however deep. It only reads names, sizes and dates.
 /// The page asks for what is new a few times a second, so results show while the search runs.
 final class Search {
   let root: URL

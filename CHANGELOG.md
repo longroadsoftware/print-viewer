@@ -3,6 +3,7 @@
 ## 1.0.1 (not released)
 
 - New: Search all subfolders finds every 3MF and STL file under a folder, however deep. Sort by date, name, folder or size, filter by folder, and show a file in Finder.
+- New: G-code files. See the printed shape, size, layers and time, in the filament colors when the file names them.
 - New: Help and feedback. Ask a question, report a problem or send an idea from the app. Nothing is sent until you press Send.
 - The app is now called Brimlook. It was 3D Print Viewer.
 - Fixed: Choose folder did nothing after you picked a folder.

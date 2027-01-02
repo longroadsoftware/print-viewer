@@ -1,6 +1,6 @@
 # Brimlook
 
-See what's inside a 3MF or STL file before you print it, then open it in Bambu Studio with one click.
+See what's inside a 3MF, STL or G-code file before you print it, then open it in Bambu Studio with one click.
 
 **Not released yet.** There is no download here so far. You can build it yourself with the steps below.
 
@@ -9,7 +9,7 @@ See what's inside a 3MF or STL file before you print it, then open it in Bambu S
 - Shows the model in 3D on its build plate. Drag or use the arrow keys to turn it, and pinch or use the buttons to zoom.
 - Shows each part in its filament color, with a button for each plate.
 - Lists the printer, filament, layer height and size when the file includes them.
-- Lists the 3MF and STL files in a folder you choose, or finds every one in all its subfolders. Hidden folders and the insides of apps are left out.
+- Lists the 3MF, STL and G-code files in a folder you choose, or finds every one in all its subfolders. Hidden folders and the insides of apps are left out.
 - Opens the file in Bambu Studio. Files already on your Mac open where they are. Files you drop in are saved to `Downloads/3D prints` first, and nothing already there is overwritten.
 
 It has no accounts and collects nothing. The Mac app goes online for one thing: sending a message you wrote in Help and feedback, when you press Send. The message holds your words, your email address if you give one, the app and macOS versions, the type of Mac, and a random number made for this purpose that tells our support service which copy it came from. It never adds file names, folder names or your Mac's name.
@@ -25,6 +25,8 @@ There is also a single web page that shows previews in a current browser, offlin
 
 - Painted colors aren't shown yet. A painted part appears in one color.
 - 3MF files over 4 GB don't open.
+- G-code shows what the printer lays down, without the infill hidden inside. Very long files are drawn with fewer, taller layers. Binary G-code (`.bgcode`) does not open.
+- G-code is made for one printer. Check which one before you print it.
 - Very large files use a lot of memory. A 100 MB STL used about 1.2 GB.
 
 ## Build it
@@ -44,7 +46,7 @@ The app and the web page end up in `dist/`. A copy you build yourself offers ema
 Rules that every change keeps, with a test when you touch one:
 
 1. Never overwrite or delete a user's file.
-2. Enforce file limits in Swift, not only in the page: read and open 3MF and STL only, and save only directly inside `Downloads/3D prints`.
+2. Enforce file limits in Swift, not only in the page: read and open 3MF, STL and G-code only, and save only directly inside `Downloads/3D prints`.
 3. Treat file contents, names and metadata as untrusted. Show them as text, never as HTML.
 
 ## License
