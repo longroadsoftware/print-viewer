@@ -6,6 +6,7 @@
 - New: G-code files. See the printed shape, size, layers and time, in the filament colors when the file names them.
 - New: Help and feedback. Ask a question, report a problem or send an idea from the app. Nothing is sent until you press Send.
 - The app is now called Brimlook. It was 3D Print Viewer.
+- Fixed: on macOS 13, no file would open. The page stayed on "Loading the model".
 - Fixed: Choose folder did nothing after you picked a folder.
 - Fixed: when macOS refuses access to a folder, the app now says how to allow it.
 - Fixed: a file that is stored online and cannot download is now explained, and search results mark files that are stored online.

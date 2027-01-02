@@ -50,7 +50,7 @@ section{margin-top:28px}.bar{justify-content:space-between;margin-bottom:10px}
 <section><div class="bar"><h2>Your files</h2><button id="add" class="btn">Add 3MF, STL or G-code</button><input id="file" type="file" accept=".3mf,.stl,.gcode" multiple hidden></div><div class="list" id="mine"></div></section>
 <section><div class="bar"><h2>Library</h2></div><div class="list" id="lib"><p>Loading the library</p></div></section></main>
 <script>
-{
+(()=>{
 const $=i=>document.getElementById(i),say=t=>$('note').textContent=t,enc=new TextEncoder(),dec=new TextDecoder();
 const mem={get(k,d){try{return localStorage.getItem(k)??d}catch{return d}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
 let desk=null,dl=null,cur=null,lib=[],mine=[],disk=[],plate=0,model=null,turn=0;
@@ -188,5 +188,5 @@ lists();(async()=>{try{const r=await fetch('prints.json');if(!r.ok)throw Error()
  if(desk?.fs){$('open').hidden=$('mac').hidden=false;const k=document.createElement('canvas');k.width=k.height=256;const x=k.getContext('2d');x.fillStyle='#4b2fa0';x.beginPath();x.roundRect(12,12,232,232,52);x.fill();x.strokeStyle='#fff';x.lineWidth=16;x.lineJoin='round';x.beginPath();x.moveTo(128,56);x.lineTo(192,92);x.lineTo(192,164);x.lineTo(128,200);x.lineTo(64,164);x.lineTo(64,92);x.closePath();x.moveTo(64,92);x.lineTo(128,128);x.lineTo(192,92);x.moveTo(128,128);x.lineTo(128,200);x.stroke();desk.app.dock.setIcon(k.toDataURL()).catch(()=>{});
   if(await desk.permissions.state('full-access').catch(()=>'')==='granted')scan()}
  else if(desk?.install)inst(await desk.install.state().catch(()=>'unavailable'))})();
-}
+})()
 </script></body></html>
