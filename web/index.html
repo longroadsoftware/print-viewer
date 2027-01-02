@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
 <title>Brimlook</title>
-<meta name="claude:search" content="A viewer and launcher for 3D print files. Pick a print from the library, drop in any 3MF or STL, or browse a folder in the installed app, turn the model on its build plate, then open it in Bambu Studio. Shows printer, filament, layers and size. Filament-coloured parts on a grey plate. Also a 3MF viewer or STL previewer.">
+<meta name="claude:search" content="A viewer and launcher for 3D print files. Pick a print from the library, drop in any 3MF, STL or G-code, or browse a folder in the installed app, turn the model on its build plate, then open it in Bambu Studio. Shows printer, filament, layers and size. Filament-coloured parts on a grey plate. Also a 3MF viewer or STL previewer.">
 <script type="application/json" id="claude-artifacts-manifest">{"permissions":["full-access"]}</script>
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#17131f);--ink:light-dark(#1b1426,#f3effa);--soft:light-dark(#5d5569,#b5abc6);--stage:light-dark(#dcd8e3,#262030);--plate:light-dark(#77727f,#4a4455);--part:light-dark(#6a4fb3,#8f72e0);--go:light-dark(#4b2fa0,#b9a2ff);--goink:light-dark(#fff,#1a1030);--line:light-dark(#d9d3e3,#3b3348)}
@@ -43,11 +43,11 @@ section{margin-top:28px}.bar{justify-content:space-between;margin-bottom:10px}
 .list p{grid-column:1/-1;padding:14px 10px;color:var(--soft)}
 #dir{flex:1 1 220px}#find{flex:1 1 160px}
 </style>
-<main><div id="head"><div><h1 id="name">Brimlook</h1><p id="facts">Pick a print, or drop a 3MF or STL file here.</p></div>
+<main><div id="head"><div><h1 id="name">Brimlook</h1><p id="facts">Pick a print, or drop a 3MF, STL or G-code file here.</p></div>
 <div id="acts"><button id="open" class="btn main" hidden disabled>Open in Bambu Studio</button><button id="inst" class="btn main" hidden>Install for one-click opening</button><button id="save" class="btn" disabled>Download</button></div></div>
 <p id="note" role="status"></p>
-<section id="mac" hidden><div class="bar"><h2>On this computer</h2></div><div class="bar"><input id="dir" aria-label="Folder to browse" spellcheck="false"><button id="scan" class="btn">Browse folder</button><input id="find" type="search" placeholder="Filter by name" aria-label="Filter by name"></div><div class="list" id="disk"><p>Browse a folder to list its 3MF and STL files, newest first.</p></div></section>
-<section><div class="bar"><h2>Your files</h2><button id="add" class="btn">Add 3MF or STL</button><input id="file" type="file" accept=".3mf,.stl" multiple hidden></div><div class="list" id="mine"></div></section>
+<section id="mac" hidden><div class="bar"><h2>On this computer</h2></div><div class="bar"><input id="dir" aria-label="Folder to browse" spellcheck="false"><button id="scan" class="btn">Browse folder</button><input id="find" type="search" placeholder="Filter by name" aria-label="Filter by name"></div><div class="list" id="disk"><p>Browse a folder to list its 3MF, STL and G-code files, newest first.</p></div></section>
+<section><div class="bar"><h2>Your files</h2><button id="add" class="btn">Add 3MF, STL or G-code</button><input id="file" type="file" accept=".3mf,.stl,.gcode" multiple hidden></div><div class="list" id="mine"></div></section>
 <section><div class="bar"><h2>Library</h2></div><div class="list" id="lib"><p>Loading the library</p></div></section></main>
 <script>
 {
@@ -100,10 +100,46 @@ function readStl(b){const v=new DataView(b.buffer,b.byteOffset,b.length),n=b.len
  if(n&&84+n*50<=b.length&&(84+n*50===b.length||!/^\s*solid/.test(dec.decode(b.subarray(0,80)))))for(let i=0;i<n;i++)for(let k=0;k<9;k++)V.push(v.getFloat32(84+i*50+12+k*4,true));
  else for(const m of dec.decode(b).matchAll(/vertex\s+(\S+)\s+(\S+)\s+(\S+)/g))V.push(+m[1],+m[2],+m[3]);
  if(!V.length)throw Error('No model found in this STL');const out=[];put(out,V,Array.from({length:V.length/3},(_,i)=>i),I,null);return{plates:[{g:out,name:'Model'}],bed:null,facts:[],pic:null}}
+// G-code: draws the plastic the nozzle lays down. Hidden infill is left out, and very long files are drawn with fewer, taller layers
+function readGcode(b){const s=dec.decode(b),info=s.slice(0,3e5)+'\n'+s.slice(-3e5),get=k=>new RegExp('^; *'+k+' *[=:] *([^\\r\\n]+)','mi').exec(info)?.[1].trim(),first=v=>v?.split(/[;,]/)[0].replace(/"/g,'').trim();
+ const marked=/^; *(LAYER:|CHANGE_LAYER|LAYER_CHANGE)/m.test(s),area=Math.PI*((parseFloat(get('filament_diameter'))||1.75)/2)**2,S=[],W=9;
+ let x=0,y=0,z=0,e=0,abs=true,eabs=true,u=1,tool=0,kind=0,on=!marked,layers=0,h=.2,last=0,level=-1,r=null;
+ // kind: 0 model, 1 top surface, 2 inside infill, 3 support, skirt and the like, 4 not part of the print
+ const sort=t=>/custom/i.test(t)?4:/skirt|brim|support|tower|wipe|shield/i.test(t)?3:/skin|top/i.test(t)?1:/^(fill|(internal|sparse|solid|internal solid) infill|internal bridge.*)$/i.test(t)?2:0;
+ const flush=()=>{if(r){const l=Math.hypot(r.x-r.a,r.y-r.b);if(l>1e-4)S.push(r.a,r.b,r.x,r.y,r.z,r.h,Math.max(.25,Math.min(1.2,r.e*area/(r.l*r.h))),r.t*8+r.k,r.n);r=null}};
+ const lay=(X,Y,d)=>{const l=Math.hypot(X-x,Y-y);if(!on||kind===4||l<1e-6)return;
+  if(Math.abs(z-last)>.04||level<0){const up=z-last;if(up>.04&&up<.9)h=up;last=z;level++;if(!marked)layers++}else last=z;
+  if(r&&r.x===x&&r.y===y&&r.n===level&&r.t===tool&&r.k===kind){const p=X-r.a,q=Y-r.b,c=Math.hypot(p,q)||1,off=Math.abs(p*(y-r.b)-q*(x-r.a))/c;if(r.off+off<.03&&(X-x)*(x-r.a)+(Y-y)*(y-r.b)>0){r.off+=off;r.x=X;r.y=Y;r.e+=d;r.l+=l;return}}
+  flush();r={a:x,b:y,x:X,y:Y,z,h,e:d,l,t:tool,k:kind,n:level,off:0}};
+ const note=t=>{let m;if(/^(LAYER:|CHANGE_LAYER|LAYER_CHANGE)/.test(t)){on=true;layers++}else if(m=/^(?:TYPE|FEATURE): *(.+)/.exec(t))kind=sort(m[1].trim());else if(m=/^(?:LAYER_)?HEIGHT: *([\d.]+)/.exec(t))h=Math.max(.02,Math.min(2,+m[1]))||h};
+ for(let i=0,j;i<s.length;i=j+1){j=s.indexOf('\n',i);if(j<0)j=s.length;while(i<j&&s.charCodeAt(i)<=32)i++;const c=s.charCodeAt(i);if(c===59){note(s.slice(i+1,j).trim());continue}if(c!==71&&c!==77&&c!==84)continue;
+  let k=i+1;while(k<j&&s.charCodeAt(k)>45&&s.charCodeAt(k)<58)k++;const n=k>i+1?+s.slice(i+1,k):-1;
+  if(c===84){if(n>=0&&n<64)tool=n;continue}if(c===77){if(n===82)eabs=true;else if(n===83)eabs=false;continue}
+  if(n===90){abs=eabs=true;continue}if(n===91){abs=eabs=false;continue}if(n===20){u=25.4;continue}if(n===21){u=1;continue}if(n>3&&n!==92||n<0)continue;
+  let X,Y,Z,E,I=0,J=0;while(k<j){const q=s.charCodeAt(k);if(q===59)break;if(q<65){k++;continue}let a=++k;while(k<j){const o=s.charCodeAt(k);if(o<43||o>57||o===47||o===44)break;k++}if(k===a)continue;const v=+s.slice(a,k)*u;if(!isFinite(v))continue;if(q===88)X=v;else if(q===89)Y=v;else if(q===90)Z=v;else if(q===69)E=v;else if(q===73)I=v;else if(q===74)J=v}
+  if(n===92){if(X!==undefined)x=X;if(Y!==undefined)y=Y;if(Z!==undefined)z=Z;if(E!==undefined)e=E;continue}
+  const nx=X===undefined?x:abs?X:x+X,ny=Y===undefined?y:abs?Y:y+Y;if(Z!==undefined)z=abs?Z:z+Z;let d=0;if(E!==undefined){d=eabs?E-e:E;e=eabs?E:e+E}
+  if(d>0){if(n>1&&(I||J)){const cx=x+I,cy=y+J,R=Math.hypot(I,J),a=Math.atan2(y-cy,x-cx);let w=Math.atan2(ny-cy,nx-cx)-a;if(n===2){if(w>=-1e-6)w-=2*Math.PI}else if(w<=1e-6)w+=2*Math.PI;
+    const m=Math.min(360,Math.ceil(Math.abs(w)/(2*Math.acos(Math.max(.5,1-.03/R)))))||1;for(let t=1;t<=m;t++){const px=t===m?nx:cx+R*Math.cos(a+w*t/m),py=t===m?ny:cy+R*Math.sin(a+w*t/m);lay(px,py,d/m);x=px;y=py}}else lay(nx,ny,d)}
+  x=nx;y=ny}
+ flush();if(!S.length)throw Error('No toolpaths found in this G-code');
+ let keep=[];for(let i=0;i<S.length;i+=W)if((S[i+7]&7)!==2)keep.push(i);if(!keep.some(i=>(S[i+7]&7)<2))keep=Array.from({length:S.length/W},(_,i)=>i*W);
+ const most=350000,step=Math.ceil(keep.length/most);if(step>1)keep=keep.filter(i=>S[i+8]%step===step-1||S[i+8]===level||(S[i+7]&7)===1);
+ const sizes={},bufs={},lo=[1e9,1e9,1e9],hi=[-1e9,-1e9,-1e9];for(const i of keep){const t=S[i+7]>>3;sizes[t]=(sizes[t]||0)+1}for(const t in sizes)bufs[t]={a:new Float32Array(sizes[t]*108),o:0};
+ for(const i of keep){const g=bufs[S[i+7]>>3],A=g.a,w=S[i+6]/2,top=S[i+4],low=Math.max(Math.min(0,top-S[i+5]),top-S[i+5]*step),l=Math.hypot(S[i+2]-S[i],S[i+3]-S[i+1]),p=(S[i+2]-S[i])/l,q=(S[i+3]-S[i+1])/l,a=S[i]-p*w,b=S[i+1]-q*w,c=S[i+2]+p*w,d=S[i+3]+q*w,m=-q*w,n=p*w;let o=g.o;
+  const quad=(x1,y1,z1,x2,y2,z2,x3,y3,z3,x4,y4,z4,u,v,k)=>{for(const[X,Y,Z]of[[x1,y1,z1],[x2,y2,z2],[x3,y3,z3],[x1,y1,z1],[x3,y3,z3],[x4,y4,z4]]){A[o++]=X;A[o++]=Y;A[o++]=Z;A[o++]=u;A[o++]=v;A[o++]=k}};
+  quad(a+m,b+n,low,c+m,d+n,low,c+m,d+n,top,a+m,b+n,top,-q,p,0);quad(a-m,b-n,low,c-m,d-n,low,c-m,d-n,top,a-m,b-n,top,q,-p,0);quad(a+m,b+n,top,c+m,d+n,top,c-m,d-n,top,a-m,b-n,top,0,0,1);g.o=o}
+ let solid=false;for(let i=0;i<S.length;i+=W)if((S[i+7]&7)<3)solid=true;
+ for(let i=0;i<S.length;i+=W){if(solid&&(S[i+7]&7)>2)continue;const w=S[i+6]/2;for(const k of[0,2])for(const j of[0,1]){lo[j]=Math.min(lo[j],S[i+k+j]-w);hi[j]=Math.max(hi[j],S[i+k+j]+w)}lo[2]=Math.min(lo[2],S[i+4]-S[i+5]);hi[2]=Math.max(hi[2],S[i+4])}
+ const cols=(get('filament_colour')||'').split(';').map(c=>hex(c.trim())),pts=(get('printable_area')||get('bed_shape')||'').split(',').map(p=>p.split('x').map(Number)).filter(p=>p.length===2&&p.every(isFinite)),bed=pts.length>2?[Math.max(...pts.map(p=>p[0])),Math.max(...pts.map(p=>p[1]))]:null;
+ const secs=+get('TIME'),mins=Math.round(secs/60),time=secs?(mins>59?Math.floor(mins/60)+'h ':'')+mins%60+'m':/total estimated time: *([^;\r\n]+)/.exec(info)?.[1].trim()||get('estimated printing time \\(normal mode\\)'),grams=(get('total filament weight \\[g\\]')||get('total filament used \\[g\\]')||'').split(',').reduce((t,v)=>t+(+v||0),0);
+ const printer=first(get('printer_model')||get('TARGET_MACHINE.NAME')),maker=/(Cura|BambuStudio|PrusaSlicer|OrcaSlicer|SuperSlicer|Simplify3D|ideaMaker)/i.exec(info)?.[1],high=first(get('layer_height')||get('Layer height'));
+ const facts=[printer||'Printer not named'+(maker?' (sliced with '+maker+')':''),first(get('filament_settings_id')||get('filament_type'))?.replace(/ @.*/,''),high&&high+' mm layers',layers&&layers+' layers',time&&'about '+time,grams&&Math.round(grams)+' g'].filter(Boolean);
+ return{plates:[{g:Object.keys(bufs).map(t=>({a:bufs[t].a,c:cols[t]||null})),name:'Toolpaths',box:[lo,hi]}],bed,facts,pic:null}}
 // Viewer
 const cv=$('view'),gl=cv.getContext('webgl',{antialias:true});let yaw=-.65,pit=.5,zm=1,R=[],bed=[256,256],draw=()=>{},show=()=>{};
 function place(p,b){const lo=[1e9,1e9,1e9],hi=[-1e9,-1e9,-1e9];for(const{a}of p.g)for(let i=0;i<a.length;i+=6)for(let k=0;k<3;k++){const q=a[i+k];if(q<lo[k])lo[k]=q;if(q>hi[k])hi[k]=q}
- const fits=b&&model.plates.length===1&&lo[0]>-1&&lo[1]>-1&&hi[0]<b[0]+1&&hi[1]<b[1]+1;return{off:[fits?b[0]/2:(lo[0]+hi[0])/2,fits?b[1]/2:(lo[1]+hi[1])/2,lo[2]],size:hi.map((h,i)=>h-lo[i]),mid:fits?[(lo[0]+hi[0]-b[0])/2,(lo[1]+hi[1]-b[1])/2]:[0,0]}}
+ const fits=b&&model.plates.length===1&&lo[0]>-1&&lo[1]>-1&&hi[0]<b[0]+1&&hi[1]<b[1]+1;return{off:[fits?b[0]/2:(lo[0]+hi[0])/2,fits?b[1]/2:(lo[1]+hi[1])/2,lo[2]],size:(p.box?p.box[1]:hi).map((h,i)=>h-(p.box?p.box[0]:lo)[i]),mid:fits?[(lo[0]+hi[0]-b[0])/2,(lo[1]+hi[1]-b[1])/2]:[0,0]}}
 if(gl){const sh=(t,s)=>{const x=gl.createShader(t);gl.shaderSource(x,s);gl.compileShader(x);return x},pr=gl.createProgram();
  gl.attachShader(pr,sh(gl.VERTEX_SHADER,'attribute vec3 p,n;uniform mat3 R;uniform vec3 S,O;varying vec3 v;void main(){vec3 q=R*(p-O);v=n;gl_Position=vec4(q.x*S.x,q.y*S.y,-q.z*S.z,1.);}'));
  gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,'precision mediump float;varying vec3 v;uniform vec3 c;uniform float f;void main(){vec3 n=normalize(v);float l=.5+.38*max(dot(n,normalize(vec3(-.5,-.55,.9))),0.)+.14*max(dot(n,normalize(vec3(.9,-.2,.2))),0.);gl_FragColor=vec4(mix((c*.93+.05)*l*1.15,c,f),1.);}'));
@@ -122,16 +158,16 @@ if(gl){const sh=(t,s)=>{const x=gl.createShader(t);gl.shaderSource(x,s);gl.compi
  cv.onkeydown=e=>{const k={ArrowLeft:[-.15,0],ArrowRight:[.15,0],ArrowUp:[0,-.12],ArrowDown:[0,.12]}[e.key];if(k){e.preventDefault();yaw+=k[0];pit=lim(pit+k[1]);draw()}};
  const ro=new ResizeObserver(()=>draw());ro.observe(cv);const mo=new MutationObserver(()=>draw());mo.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});matchMedia('(prefers-color-scheme:dark)').addEventListener('change',()=>draw())}
 // Files. An entry is {file, name, note, get()} and, when it is on disk, path
-const isPrint=n=>/\.(3mf|stl)$/i.test(n)&&!n.startsWith('.');
+const isPrint=n=>/\.(3mf|stl|gcode)$/i.test(n)&&!n.startsWith('.');
 function rows(id,list,empty){const box=$(id);box.replaceChildren(...list.map(e=>{const b=document.createElement('button'),n=document.createElement('b'),s=document.createElement('span');n.textContent=e.name;s.textContent=e.note||'';b.append(n,s);b.setAttribute('aria-pressed',e===cur);b.onclick=()=>{say('');pick(e);scrollTo({top:0})};return b}));if(!list.length){const p=document.createElement('p');p.textContent=empty;box.append(p)}}
-const lists=()=>{rows('lib',lib,'The library is empty. Ask Claude to add a print.');rows('mine',mine,'Drop a file anywhere on this page. Files stay in this browser tab until you close or reload it.');if(disk.scanned){const q=$('find').value.toLowerCase();rows('disk',disk.filter(e=>e.file.toLowerCase().includes(q)),disk.length?'No names match.':'No 3MF or STL files in this folder.')}};
+const lists=()=>{rows('lib',lib,'The library is empty. Ask Claude to add a print.');rows('mine',mine,'Drop a file anywhere on this page. Files stay in this browser tab until you close or reload it.');if(disk.scanned){const q=$('find').value.toLowerCase();rows('disk',disk.filter(e=>e.file.toLowerCase().includes(q)),disk.length?'No names match.':'No 3MF, STL or G-code files in this folder.')}};
 function plateView(){const p=model.plates[plate];$('plates').replaceChildren(...(model.plates.length>1?model.plates.map((q,i)=>{const b=document.createElement('button');b.textContent=q.name;b.setAttribute('aria-pressed',i===plate);b.onclick=()=>{plate=i;plateView()};return b}):[]));
  bed=model.bed||[256,256];$('pic').hidden=!!p;if(p){const q=place(p,model.bed);show(p,q);$('facts').textContent=[...model.facts,q.size.map(x=>Math.round(x*10)/10).join(' × ')+' mm',cur.time,cur.grams&&cur.grams+' g'].filter(Boolean).join(', ')}
  else{show(null);$('facts').textContent=model.facts.join(', ')||'This file holds no model to show';if(model.pic){$('pic').src=URL.createObjectURL(new Blob([model.pic],{type:'image/png'}))}else{$('pic').hidden=true;$('msg').textContent='No preview in this file'}}}
 async function pick(e){cur=e;const t=++turn;lists();$('name').textContent=e.name;$('facts').textContent='';$('open').disabled=$('save').disabled=true;$('pic').hidden=true;$('plates').replaceChildren();$('msg').textContent='Loading the model';show(null);
- try{const b=await e.get();if(t!==turn)return;$('open').disabled=$('save').disabled=false;await new Promise(r=>setTimeout(r,20));const m=await(/\.stl$/i.test(e.file)?readStl(b):read3mf(b));if(t!==turn)return;model=m;plate=0;$('msg').textContent=gl?'':'This browser cannot show 3D here';plateView()}
+ try{const b=await e.get();if(t!==turn)return;$('open').disabled=$('save').disabled=false;await new Promise(r=>setTimeout(r,20));const m=await(/\.stl$/i.test(e.file)?readStl(b):/\.gcode$/i.test(e.file)?readGcode(b):read3mf(b));if(t!==turn)return;model=m;plate=0;$('msg').textContent=gl?'':'This browser cannot show 3D here';plateView()}
  catch(x){if(t===turn){$('msg').textContent='No preview for this file';$('facts').textContent=x.message}}}
-function take(files){const ok=[...files].filter(f=>isPrint(f.name));if(!ok.length)return say('Only 3MF and STL files can be opened here.');const add=ok.map(f=>({file:f.name,name:f.name.replace(/\.\w+$/,''),note:(f.size/1048576).toFixed(1)+' MB',get:async()=>new Uint8Array(await f.arrayBuffer())}));mine=[...add,...mine];say('');pick(add[0])}
+function take(files){const ok=[...files].filter(f=>isPrint(f.name));if(!ok.length)return say('Only 3MF, STL and G-code files can be opened here.');const add=ok.map(f=>({file:f.name,name:f.name.replace(/\.\w+$/,''),note:(f.size/1048576).toFixed(1)+' MB',get:async()=>new Uint8Array(await f.arrayBuffer())}));mine=[...add,...mine];say('');pick(add[0])}
 $('add').onclick=()=>$('file').click();$('file').onchange=e=>{take(e.target.files);e.target.value=''};
 let over=0;addEventListener('dragenter',e=>{e.preventDefault();over++;document.body.classList.add('drop')});addEventListener('dragleave',()=>{if(--over<=0){over=0;document.body.classList.remove('drop')}});addEventListener('dragover',e=>e.preventDefault());addEventListener('drop',e=>{e.preventDefault();over=0;document.body.classList.remove('drop');if(e.dataTransfer.files.length)take(e.dataTransfer.files)});
 $('save').onclick=async()=>{if(!dl)return say('Downloads are not available in this view.');const e=cur;try{await dl.save({filename:e.file,data:new Blob([await e.get()])});say(`Saved ${e.file}. Open the download to start it in Bambu Studio.`)}catch(x){say(x.code==='declined'?'Download cancelled.':'The download did not work here ('+(x.code||x.message)+').')}};
@@ -147,7 +183,7 @@ async function scan(){const root=$('dir').value.trim().replace(/(.)\/+$/,'$1')||
 $('scan').onclick=scan;$('dir').value=mem.get('print-dir','~/Downloads');$('dir').oninput=()=>mem.set('print-dir',$('dir').value);$('dir').onkeydown=e=>{if(e.key==='Enter')scan()};$('find').oninput=()=>lists();
 const inst=s=>{$('inst').hidden=!(s==='available'||s==='installed');$('inst').textContent=s==='installed'?'Open the print app':'Install for one-click opening';$('inst').dataset.s=s};
 $('inst').onclick=async()=>{const o=$('inst').dataset.s==='installed'&&desk.install.open;try{const r=await desk.install[o?'open':'request']();if(r==='installed'){inst(r);say('Installed. In the app, Open in Bambu Studio works with one click.')}else if(r==='failed')say('That did not work. Use Download instead.')}catch(e){say(e.message)}};
-lists();(async()=>{try{const r=await fetch('prints.json');if(!r.ok)throw Error();lib=(await r.json()).map(p=>{let w;return{...p,file:p.file+'.3mf',get:()=>w??=(async()=>{const r=await fetch(p.file+'.json');if(!r.ok)throw Error('The library file did not load');return zip((await r.json()).map(e=>({name:e.name,data:e.text!=null?enc.encode(e.text):Uint8Array.from(atob(e.b64),c=>c.charCodeAt(0))})))})().catch(e=>{w=null;throw e})}});lists();if(!cur&&lib.length)pick(lib[0])}catch{const p=document.createElement('p');p.textContent='The library did not load. Reload the page to try again.';$('lib').replaceChildren(p);$('msg').textContent='Drop a 3MF or STL file here'}})();
+lists();(async()=>{try{const r=await fetch('prints.json');if(!r.ok)throw Error();lib=(await r.json()).map(p=>{let w;return{...p,file:p.file+'.3mf',get:()=>w??=(async()=>{const r=await fetch(p.file+'.json');if(!r.ok)throw Error('The library file did not load');return zip((await r.json()).map(e=>({name:e.name,data:e.text!=null?enc.encode(e.text):Uint8Array.from(atob(e.b64),c=>c.charCodeAt(0))})))})().catch(e=>{w=null;throw e})}});lists();if(!cur&&lib.length)pick(lib[0])}catch{const p=document.createElement('p');p.textContent='The library did not load. Reload the page to try again.';$('lib').replaceChildren(p);$('msg').textContent='Drop a 3MF, STL or G-code file here'}})();
 (async()=>{const c=window.claude;if(!c?.use)return;c.use('downloads').then(d=>dl=d).catch(()=>{});try{desk=await c.use('desktop')}catch{}
  if(desk?.fs){$('open').hidden=$('mac').hidden=false;const k=document.createElement('canvas');k.width=k.height=256;const x=k.getContext('2d');x.fillStyle='#4b2fa0';x.beginPath();x.roundRect(12,12,232,232,52);x.fill();x.strokeStyle='#fff';x.lineWidth=16;x.lineJoin='round';x.beginPath();x.moveTo(128,56);x.lineTo(192,92);x.lineTo(192,164);x.lineTo(128,200);x.lineTo(64,164);x.lineTo(64,92);x.closePath();x.moveTo(64,92);x.lineTo(128,128);x.lineTo(192,92);x.moveTo(128,128);x.lineTo(128,200);x.stroke();desk.app.dock.setIcon(k.toDataURL()).catch(()=>{});
   if(await desk.permissions.state('full-access').catch(()=>'')==='granted')scan()}

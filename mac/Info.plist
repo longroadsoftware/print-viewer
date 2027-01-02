@@ -11,6 +11,7 @@
 			<array>
 				<string>3mf</string>
 				<string>stl</string>
+				<string>gcode</string>
 			</array>
 			<key>CFBundleTypeName</key>
 			<string>3D print file</string>
@@ -33,24 +34,24 @@
 	<key>CFBundleShortVersionString</key>
 	<string>1.0.1</string>
 	<key>CFBundleVersion</key>
-	<string>6</string>
+	<string>7</string>
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.graphics-design</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>13.3</string>
 	<key>NSDesktopFolderUsageDescription</key>
-	<string>To list the 3MF and STL files in the folder you chose.</string>
+	<string>To list the 3MF, STL and G-code files in the folder you chose.</string>
 	<key>NSDocumentsFolderUsageDescription</key>
-	<string>To list the 3MF and STL files in the folder you chose.</string>
+	<string>To list the 3MF, STL and G-code files in the folder you chose.</string>
 	<key>NSDownloadsFolderUsageDescription</key>
-	<string>To list your 3MF and STL files and save prints you open.</string>
+	<string>To list your 3MF, STL and G-code files and save prints you open.</string>
 	<key>NSFileProviderDomainUsageDescription</key>
-	<string>To list the 3MF and STL files in the folder you chose.</string>
+	<string>To list the 3MF, STL and G-code files in the folder you chose.</string>
 	<key>NSHighResolutionCapable</key>
 	<true/>
 	<key>NSNetworkVolumesUsageDescription</key>
-	<string>To list the 3MF and STL files in the folder you chose.</string>
+	<string>To list the 3MF, STL and G-code files in the folder you chose.</string>
 	<key>NSRemovableVolumesUsageDescription</key>
-	<string>To list the 3MF and STL files in the folder you chose.</string>
+	<string>To list the 3MF, STL and G-code files in the folder you chose.</string>
 </dict>
 </plist>

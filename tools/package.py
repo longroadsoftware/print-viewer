@@ -11,7 +11,7 @@ def base(s):
   r(s[s.index('<meta name="claude:search"'):s.index('<style>\n:root')],'')
   r(s[s.index('<section><div class="bar"><h2>Library'):s.index('</main>')],'')
   r("rows('lib',lib,'The library is empty. Ask Claude to add a print.');",'')
-  r(s[s.index("lists();(async()=>{try{const r=await fetch('prints.json')"):s.index("(async()=>{const c=window.claude;if")],"lists();$('msg').textContent='Drop a 3MF or STL file here';\n")
+  r(s[s.index("lists();(async()=>{try{const r=await fetch('prints.json')"):s.index("(async()=>{const c=window.claude;if")],"lists();$('msg').textContent='Drop a 3MF, STL or G-code file here';\n")
   r('<button id="inst" class="btn main" hidden>Install for one-click opening</button>','')
   r(s[s.index("const inst=s=>"):s.index("lists();$('msg')")],'')
   r("else if(desk?.install)inst(await desk.install.state().catch(()=>'unavailable'))",'')
@@ -36,7 +36,7 @@ window.claude={use:async k=>k==='desktop'?d:null}}
  ('<button id="scan" class="btn">Browse folder</button>','<button id="choose" class="btn">Choose folder</button><button id="scan" class="btn">Refresh</button>'),
  ("$('scan').onclick=scan;","$('scan').onclick=scan;$('choose').onclick=async()=>{try{const p=await desk.choose($('dir').value);if(p){$('dir').value=p;scan()}}catch(x){say('Could not choose a folder. '+denied(x))}};"),
  ('id="find" type="search" placeholder="Filter by name" aria-label="Filter by name"></div>','id="find" type="search" placeholder="Filter by name or folder" aria-label="Filter by name or folder"><select id="sort" aria-label="Sort by"><option value="new">Newest first</option><option value="name">Name</option><option value="folder">Folder</option><option value="size">Largest first</option></select><button id="deep" class="btn main">Search all subfolders</button></div><p id="hunt" role="status"></p>'),
- ('<div class="list" id="disk"><p>Browse a folder to list its 3MF and STL files, newest first.</p></div>','<div class="list" id="disk"><p>Choose a folder to list its 3MF and STL files, or search all its subfolders.</p></div><button id="more" class="btn" hidden>Show more</button>'),
+ ('<div class="list" id="disk"><p>Browse a folder to list its 3MF, STL and G-code files, newest first.</p></div>','<div class="list" id="disk"><p>Choose a folder to list its 3MF, STL and G-code files, or search all its subfolders.</p></div><button id="more" class="btn" hidden>Show more</button>'),
  ("rows('disk',disk.filter(e=>e.file.toLowerCase().includes(q)),","rows('disk',shown(),"),
  ("disk=all.map(({d,n,s})=>({file:n,","disk=all.map(({d,n,s})=>({at:s.mtimeMs,size:s.size,in:d===root?'':d.slice(root.length+1),file:n,"),
  ("b.append(n,s);","b.append(n,s);if(e.path)b.title=e.path;"),

@@ -2,16 +2,16 @@ import Cocoa
 import WebKit
 import UniformTypeIdentifiers
 
-let kinds: Set<String> = ["3mf", "stl"]
+let kinds: Set<String> = ["3mf", "stl", "gcode"]
 let saveFolder = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Downloads/3D prints", isDirectory: true)
 struct Fail: LocalizedError { let text: String; var errorDescription: String? { text } }
 
 /// Turns a path from the page into a real one.
 func resolve(_ path: String) -> URL { URL(fileURLWithPath: (path as NSString).expandingTildeInPath).standardizedFileURL.resolvingSymlinksInPath() }
-/// The page may read or open only 3MF and STL files.
+/// The page may read or open only 3MF, STL and G-code files.
 func printFile(_ path: String) throws -> URL {
   let url = resolve(path)
-  guard kinds.contains(url.pathExtension.lowercased()) else { throw Fail(text: "Only 3MF and STL files can be opened.") }
+  guard kinds.contains(url.pathExtension.lowercased()) else { throw Fail(text: "Only 3MF, STL and G-code files can be opened.") }
   return url
 }
 
