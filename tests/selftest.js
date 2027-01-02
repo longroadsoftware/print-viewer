@@ -7,6 +7,7 @@ check('3MF facts', el('facts').includes('20 × 30 × 30 mm') && el('facts').incl
 check('two plates', document.querySelectorAll('#plates button').length === 2, el('plates'));
 for (const f of ['binary.stl', 'ascii.stl']) { await window.openDisk('__FIX__/' + f); await wait(300); check(f, el('facts').includes('20 × 30 × 10 mm'), el('facts')); }
 for (const f of ['cura.gcode', 'bambu.gcode']) { await window.openDisk('__FIX__/' + f); await wait(300); check(f, el('facts').includes('10 layers') && el('facts').includes('20 × 30 × 2 mm'), el('facts')); }
+el('note'); document.getElementById('note').textContent = 'old message'; await window.openDisk('__FIX__/binary.stl'); await wait(300); check('old message clears when another file opens', !document.getElementById('note').textContent);
 await window.openDisk('__FIX__/damaged.3mf'); await wait(300);
 const paint = getComputedStyle(document.body), shade = c => c.match(/\d+/g).slice(0, 3).reduce((t, n) => t + +n, 0);
 check('page colors', paint.backgroundColor !== 'rgba(0, 0, 0, 0)' && Math.abs(shade(paint.backgroundColor) - shade(paint.color)) > 400 && getComputedStyle(document.documentElement).getPropertyValue('--part').trim().startsWith('#'), paint.backgroundColor + ' ' + paint.color);

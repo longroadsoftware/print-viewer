@@ -16,7 +16,7 @@ It has no accounts and collects nothing. The Mac app goes online for one thing: 
 
 ## What you need
 
-- macOS 13.3 or later, Apple silicon or Intel. So far it has been run on macOS 14 (Intel) and macOS 26 (Apple silicon).
+- macOS 13.3 or later, Apple silicon or Intel. Tested on macOS 13, 15 and 26 (Apple silicon) and macOS 14 (Intel).
 - Bambu Studio, for the Open button. The preview works without it.
 
 There is also a single web page that shows previews in a current browser, offline. It can't open Bambu Studio.
