@@ -4,8 +4,9 @@
 <meta name="claude:search" content="A viewer and launcher for 3D print files. Pick a print from the library, drop in any 3MF, STL or G-code, or browse a folder in the installed app, turn the model on its build plate, then open it in Bambu Studio. Shows printer, filament, layers and size. Filament-coloured parts on a grey plate. Also a 3MF viewer or STL previewer.">
 <script type="application/json" id="claude-artifacts-manifest">{"permissions":["full-access"]}</script>
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#17131f);--ink:light-dark(#1b1426,#f3effa);--soft:light-dark(#5d5569,#b5abc6);--stage:light-dark(#dcd8e3,#262030);--plate:light-dark(#77727f,#4a4455);--part:light-dark(#6a4fb3,#8f72e0);--go:light-dark(#4b2fa0,#b9a2ff);--goink:light-dark(#fff,#1a1030);--line:light-dark(#d9d3e3,#3b3348)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root{color-scheme:light dark;--bg:#fff;--ink:#1b1426;--soft:#5d5569;--stage:#dcd8e3;--plate:#77727f;--part:#6a4fb3;--go:#4b2fa0;--goink:#fff;--line:#d9d3e3}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#17131f;--ink:#f3effa;--soft:#b5abc6;--stage:#262030;--plate:#4a4455;--part:#8f72e0;--go:#b9a2ff;--goink:#1a1030;--line:#3b3348}}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark;--bg:#17131f;--ink:#f3effa;--soft:#b5abc6;--stage:#262030;--plate:#4a4455;--part:#8f72e0;--go:#b9a2ff;--goink:#1a1030;--line:#3b3348}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
 button{font:inherit;color:inherit;cursor:pointer;min-height:44px}

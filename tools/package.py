@@ -55,5 +55,6 @@ i=html.index("// The installed app"); j=html.index("lists();$('msg')"); html=htm
 k=html.index("(async()=>{const c=window.claude;if"); html=html[:k]+"})()\n</script></body></html>\n"
 html=re.sub(r'<section id="mac".*?</section>\n','',html,flags=re.S)
 # macOS 13's WebKit (16.6) loses a plain block's constants inside functions declared in it, so the page must be wrapped in a function
+for p in (mac,html): assert 'light-dark(' not in p  # needs Safari 17.5; macOS 13 can have 16
 for p in (mac,html): assert not re.search(r'<script>\n\{\s*\n',p) and '\n(()=>{\nconst $=' in p and '})()\n</script>' in p
 (OUT/'index.html').write_text(mac); (DIST/'Brimlook.html').write_text(html); print('pages made')
